@@ -23,7 +23,10 @@ pub fn handle(api: &mut SceneApi, name: &str, args: &Value) -> Result<String, St
                 .map_err(|e| format!("ERR: invalid object record: {e}"))?;
             let count = objects.len();
             api.replace_objects(objects);
-            Ok(format!("OK synced objects={count} revision={}", api.revision()))
+            Ok(format!(
+                "OK synced objects={count} revision={}",
+                api.revision()
+            ))
         }
         "ss_batch" => {
             let value = args
