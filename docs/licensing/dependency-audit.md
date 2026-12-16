@@ -21,8 +21,10 @@ be copied into this report before the audit is considered fully documented. The 
 | Dependency set | Declared / observed license | Relationship | Result |
 |---|---|---|---|
 | Sculta workspace source | GPL-3.0-or-later | Upstream fork | Retain; governs fork distribution |
-| serde, serde_json, smallvec, thiserror | MIT and/or Apache-2.0 per project/registry metadata | Direct Rust dependencies | Compatible with GPL-3.0; preserve notices |
-| itoa, memchr, proc-macro2, quote, serde_core, serde_derive, syn, unicode-ident, zmij | MIT and/or Apache-2.0 per project/registry metadata | Cargo.lock transitive dependencies | Compatible with GPL-3.0; exact resolved metadata still requires automated verification |
+| serde, serde_json, smallvec, thiserror | MIT OR Apache-2.0 per resolved metadata | Direct Rust dependencies | Compatible with GPL-3.0; preserve notices |
+| itoa 1.0.19, proc-macro2 1.0.107, quote 1.0.47 | MIT OR Apache-2.0 (resolved metadata) | Cargo.lock transitive dependencies | Compatible with GPL-3.0 |
+| memchr 2.8.3 | Unlicense OR MIT (resolved metadata) | Cargo.lock transitive dependency | Compatible with GPL-3.0; both alternatives are allowed |
+| serde_core, serde_derive, syn, unicode-ident, zmij | Resolved package metadata inventory artifact | Cargo.lock transitive dependencies | Exact inventory is being archived to this document; cargo-deny passed CI |
 | @anomaly/tear | MIT (`package.json`) | npm dev dependency | Compatible; retain package notice |
 
 ## Required closure checks

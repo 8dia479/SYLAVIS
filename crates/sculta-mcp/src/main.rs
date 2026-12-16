@@ -6,10 +6,12 @@
 //!   3. `tx`      — Copy-on-write snapshot control (`checkpoint`, `rollback`, `undo`, `reset`)
 //!   4. `export`  — Export `.glb`, `.step`, `.3mf`, `.stl`, `.obj`, `.svg`, `.blend` (via Blender bridge), or 4-view `.png`
 
+mod ss_tools;
+
 use sculta_core::invariants::DisplayVolume;
 use sculta_core::{Scene, SceneError};
 use sculta_lang::{eval_script, spec_topic, Dialect, SPEC_PIPE};
-use ss_scene_api::{BatchRequest, ObjectRecord, SceneApi};
+use ss_scene_api::SceneApi;
 use serde_json::{json, Value};
 use std::fs::OpenOptions;
 use std::io::{self, Write};
@@ -457,35 +459,10 @@ fn handle_tool_call(scene: &mut Scene, name: &str, args: &Value) -> ToolCallResu
 }
 
 fn handle_ss_tool_call(api: &mut SceneApi, name: &str, args: &Value) -> ToolCallResult {
-    let result = (|| -> Result<String, String> {
-        if !args.is_object() { return Err("ERR: tool arguments must be an object".into()); }
-        check_known_arguments(name, args)?;
-        match name {
-            "ss_sync" => {
-                let raw = args.get("objects").and_then(Value::as_array).ok_or("ERR: objects must be an array")?;
-                let objects = raw.iter().cloned().map(serde_json::from_value::<ObjectRecord>).collect::<Result<Vec<_>,_>>().map_err(|e| format!("ERR: invalid object record: {e}"))?;
-                let count = objects.len();
-                api.replace_objects(objects);
-                Ok(format!("OK synced objects={count} revision={}", api.revision()))
-            }
-            "ss_batch" => {
-                let value = args.get("request").cloned().ok_or("ERR: request is required")?;
-                let req: BatchRequest = serde_json::from_value(value).map_err(|e| format!("ERR: invalid batch request: {e}"))?;
-                let report = api.apply(req);
-                serde_json::to_string(&report).map_err(|e| format!("ERR: encode report: {e}"))
-            }
-            "ss_failures" => {
-                let cursor = args.get("cursor").and_then(Value::as_str).ok_or("ERR: cursor is required")?;
-                let offset = args.get("offset").and_then(Value::as_u64).unwrap_or(0) as usize;
-                let limit = args.get("limit").and_then(Value::as_u64).unwrap_or(25).clamp(1,100) as usize;
-                let page = api.failure_page(cursor, offset, limit);
-                serde_json::to_string(&json!({"cursor":cursor,"offset":offset,"count":page.len(),"failures":page})).map_err(|e| format!("ERR: encode failures: {e}"))
-            }
-            "ss_undo" => Ok(if api.undo() { format!("OK undone revision={}",api.revision()) } else { "ERR: nothing to undo".into() }),
-            _ => Err(format!("ERR: unknown SS tool '{name}'")),
-        }
-    })();
-    match result { Ok(text) => ToolCallResult::ok_with_pngs(text,vec![]), Err(e) => ToolCallResult::err(e) }
+    match ss_tools::handle(api, name, args) {
+        Ok(text) => ToolCallResult::ok_with_pngs(text, vec![]),
+        Err(error) => ToolCallResult::err(error),
+    }
 }
 
 fn export_paths(

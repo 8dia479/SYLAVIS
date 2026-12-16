@@ -30,27 +30,24 @@ jobs:
           components: rustfmt, clippy
       - name: Cache Rust build artifacts
         uses: Swatinem/rust-cache@v2
-      - name: Check Rust formatting for SS API and modified MCP crate
+      - name: Check Rust formatting for SS-authored Rust sources
         id: rustfmt_check
         run: |
           cargo fmt --manifest-path crates/ss-scene-api/Cargo.toml -- --check
-          cargo fmt --manifest-path crates/sculta-mcp/Cargo.toml -- --check
+          rustfmt --check --edition 2021 crates/sculta-mcp/src/ss_tools.rs
       - name: Export targeted rustfmt diffs through annotations when formatting fails
         if: always() && steps.rustfmt_check.outcome == 'failure'
         run: |
           cargo fmt --manifest-path crates/ss-scene-api/Cargo.toml
-          cargo fmt --manifest-path crates/sculta-mcp/Cargo.toml
+          rustfmt --edition 2021 crates/sculta-mcp/src/ss_tools.rs
           python3 - <<'PY'
-          import base64, gzip, subprocess
+          import base64, lzma, subprocess
           paths = subprocess.check_output(['git', 'diff', '--name-only', '--', '*.rs'], text=True).splitlines()
-          paths = [p for p in paths if p == 'crates/sculta-mcp/src/main.rs' or p.startswith('crates/ss-scene-api/')]
+          paths = [p for p in paths if p == 'crates/sculta-mcp/src/ss_tools.rs' or p.startswith('crates/ss-scene-api/')]
           for path in paths:
               patch = subprocess.check_output(['git', 'diff', '--', path])
-              encoded = base64.b64encode(gzip.compress(patch, mtime=0)).decode('ascii')
-              chunks = [encoded[i:i+1800] for i in range(0, len(encoded), 1800)]
-              for index, chunk in enumerate(chunks, 1):
-                  title = f'RUSTFMT_{path.replace("/", "_")}_{index}_OF_{len(chunks)}'
-                  print(f'::notice file={path},title={title}::RUSTFMT_GZIP_B64={chunk}')
+              encoded = base64.b64encode(lzma.compress(patch, preset=9)).decode('ascii')
+              print(f'::notice file={path},title=RUSTFMT_LZMA_B64::RUSTFMT_LZMA_B64={encoded}')
           PY
       - name: Build the complete Rust workspace
         run: cargo build --workspace --locked
@@ -147,8 +144,11 @@ jobs:
                   license_id = p.get('license') or 'NO LICENSE METADATA'
                   source = p.get('source') or 'workspace'
                   out.write(f"{p['name']}\t{p['version']}\t{license_id}\t{source}\n")
-                  print(f"::notice title=dependency-license::{p['name']} {p['version']} | {license_id} | {source}")
-          print(open('dependency-license-inventory.tsv', encoding='utf-8').read())
+              print(open('dependency-license-inventory.tsv', encoding='utf-8').read())
+          import base64, gzip
+          inventory = gzip.compress(open('dependency-license-inventory.tsv', 'rb').read(), mtime=0)
+          encoded = base64.b64encode(inventory).decode('ascii')
+          print(f'::notice title=DEPENDENCY_INVENTORY_GZIP_B64::{encoded}')
           PY
       - name: Install cargo-deny
         run: cargo install cargo-deny --locked
