@@ -74,8 +74,13 @@ per-object outcomes, cursor-based failure paging, idempotency keys and undo. Sel
 explicit IDs, group, tags, name glob, type, property equality and exclusions. `ss_sync` currently
 accepts an object snapshot from a future Scene adapter; **automatic synchronization from live Sculta
 Scene mutations is not yet implemented**. The current API demonstrates the contract but is not yet a
-fully wired live-scene operation. This remains a Phase 1 task and must be completed and validated
-before the phase can be considered done.
+fully wired live-scene operation. This remains a Phase 1 task and must be completed and validated before the phase can be considered
+done. **Decision:** live `ss_sync` from the actual Sculta Scene is included in Phase 1 because the
+Scene/Object contract is not useful if callers must separately hand-maintain an unrelated object list.
+The adapter must synchronize names/groups/instances and retain stable ID mappings with stale-reference
+checks. Shared undo is also included in Phase 1: batch metadata changes and any Scene-visible
+properties must roll back together, otherwise MCP `undo` can leave the model and SS index divergent.
+This is not a Phase 2 feature; both are Phase 1 exit criteria.
 
 The current report returns operation ID, matched/succeeded/failed counts, a bounded sample of IDs,
 up to 25 actionable failures, a cursor and revision. Undo is currently stack-based, not token-addressed.

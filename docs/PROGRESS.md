@@ -4,7 +4,7 @@
 
 - **Recorded:** 2026-12-16 UTC
 - **Branch:** `arena/648d166b-sylavis`
-- **Phase:** Phase 0 documentation/import checkpoint committed; Phase 0 validation blocked; Phase 1 API/MCP implementation started
+- **Phase:** Phase 0/1 in progress; Rust toolchain installation is blocked; no completion claims
 - **Upstream base:** Sculta `bdf85539a2b458ba50e2acd92ec8a15d3bbc048b`
 
 ## Completed
@@ -23,8 +23,7 @@
 
 ## Test results
 
-- Rust build/tests: **not run**. `cargo` and `rustc` are not installed in the sandbox. This blocks
-  completion of Phase 0 and makes Rust implementation validation unavailable at present.
+- Rust build/tests: **not run**. `cargo` and `rustc` are not installed. Installation attempts: `sudo -n apt-get install -y rustup rustc cargo` failed with `E: Unable to locate package` for all three packages (the configured local apt package indexes do not contain them); `gh release view -R rust-lang/rustup` returned `release not found` (rustup-init is not published there as a GitHub release). The official Rust distribution host needed for rustup/toolchain components is outside this sandbox's configured outbound host allowlist. Phase 0 and Rust implementation validation remain blocked.
 - npm test: passed. WASM Boolean policy, npm smoke/API/CLI/MCP tests, and documentation recipe checks passed.
 - Dependency audit: provisional only; automated Cargo package metadata/license check is blocked by
   missing Rust tooling.
@@ -41,13 +40,12 @@
 
 ## Next work
 
-1. Establish Rust toolchain availability in this sandbox/runner; do not claim Phase 0 complete without upstream build/test results.
-2. Run dependency metadata/audit; stop if a GPL-incompatible package is found.
-3. Run `cargo build --locked` and `cargo test --workspace --locked`; diagnose and re-run failures.
-4. Compile and test the new `ss-scene-api` crate and MCP integration; fix issues and run the 1,000-object test.
-5. Record measured MCP call/response budget and finish Phase 1 only after all regression tests pass.
+1. Blocked pending user-provided local Rust build/test logs or a Rust-enabled runner. Do not claim Phase 0 complete.
+2. Once Rust is available, run Cargo metadata/license audit, upstream build and workspace tests; stop if any GPL-incompatible dependency is found.
+3. Compile/fix `ss-scene-api` and MCP integration; run the 1,000-object retry, undo/sync and regression tests.
+4. Measure actual MCP calls and response bytes/tokens, then update this record before considering Phase 1 completion.
 
 ## Last commit
 
-`2be5426` — SS Scene API: add batch selection and MCP adapter draft (2026-12-16 UTC). This records
-the current pushed implementation checkpoint; Rust compilation and tests remain unverified.
+`8e16936` — SS Scene API: record implementation checkpoint status (2026-12-16 UTC). This is the
+last pushed checkpoint before the current Rust-toolchain blocker update.

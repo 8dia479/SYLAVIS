@@ -23,14 +23,14 @@ blocker: this environment has Node/npm but no `cargo` or `rustc`; do not claim b
 ## Phase 1 — Scene API / MCP batch foundation
 
 - [ ] Define stable SS Object ID and mapping to Sculta named part/instance, including stale revision
-  and rename/delete behavior.
+  and rename/delete behavior; synchronize directly from live Sculta Scene (required Phase 1 criterion).
 - [ ] Define composable selector schema: conditions, groups, tags, name patterns, types, explicit
   IDs, exclusions.
 - [ ] Implement dry-run target preview without mutation.
 - [ ] Implement batch apply with per-object validation and error isolation.
 - [ ] Return compact summaries, structured error codes, details cursor and retry advice.
 - [ ] Retry only prior failed target IDs; enforce operation/idempotency key behavior.
-- [ ] Provide batch undo and define semantics for partial success.
+- [ ] Provide shared Scene/API batch undo and define partial-success semantics; both Scene geometry and SS metadata must restore atomically.
 - [ ] Add MCP adapter and maintain backward compatibility with existing four tools.
 - [ ] Add integration test for 1,000 objects, partial failures and failed-only retry.
 - [ ] Add MCP call-count and serialized response-token/size benchmark.
