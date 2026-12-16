@@ -2,25 +2,13 @@
 
 # SYLAVIS progress
 
-## Current checkpoint
+## Phase 2 — SS Physics 1 Drop (approved)
 
-- **Approved scope:** Phase 0 and Phase 1 only. Phase 2 has not been started.
-- **Branch:** `arena/648d166b-sylavis`.
-- **Checkpoint commit:** `784d055` — Harden live scene sync and audit npm licenses.
-- **Actions:** [run 49800294119](https://github.com/8dia479/SYLAVIS/actions/runs/49800294119) passed every job on this checkpoint. Rust 1.82 and stable builds, workspace tests and Clippy passed; SS formatter, Cargo license audit, npm license audit/tests, upstream Sculta tests, 993/7 failed-only retry integration, live Scene MCP benchmark, local-path guard and OpenCASCADE verification all passed.
+- Authorized scope: Phase 2 only; Phase 3+ remains unapproved.
+- Baseline: Phase 1 completed and Actions run [49800294119](https://github.com/8dia479/SYLAVIS/actions/runs/49800294119) passed every job on commit `784d055`.
+- Engine research and decision (2026-12-16): Rapier 3D is Apache-2.0, Rust-native, supports configurable parallel operation and has a documented Rust API; Apache-2.0 is GPL-3 compatible. Its determinism depends on fixed stepping and deterministic inputs/configuration and should not be assumed bitwise portable across architectures. Jolt is MIT and documents deterministic simulation, but is a C++ engine and would add FFI/build burden to this Rust project; its Rust integration is less direct. Both licenses are compatible, neither is excluded on license grounds. Decision: select Rapier as an optional, lazily initialized Rust engine; keep deterministic mode fixed-step/single-thread and specify determinism within the same engine/build/architecture, not universal bitwise reproducibility. Research: https://github.com/dimforge/rapier and https://github.com/jrouwe/JoltPhysics (license: https://github.com/jrouwe/JoltPhysics/blob/master/LICENSE).
+- Implementation has not yet started; no Phase 2 criterion is claimed complete. Validate the optional dependency and its full transitive Cargo licenses in CI before adoption.
 
-## Phase 1 implementation
+## Phase 1 reference metrics
 
-- SS synchronizes named Sculta parts and instances from the live Scene using namespaced stable IDs (`part:<name>`, `instance:<name>`). Rename/delete behavior is explicit: a renamed item receives a new ID, and its removed prior ID becomes stale.
-- Batch requests can guard against stale Scene revisions. Shared undo pairs metadata snapshots with Scene history and refuses to undo after unrelated Scene edits.
-- Selectors, dry-run, per-target failure isolation, paginated failures, idempotency and failed-only retry are implemented and covered by Rust/MCP tests.
-- Live benchmark: 1,000 targets; 993 initial successes and 7 failures; failed-only retry succeeds for all 7; 5 SS workflow calls; 3,370 JSON-RPC response bytes (~843 rough tokens at bytes/4). Benchmark report: `bench/ss_batch_metrics.md`.
-- Cargo transitive licenses and all seven locked npm packages were audited. Observed npm licenses are MIT or MIT OR Apache-2.0; full notice texts are preserved in `docs/licensing/npm-third-party-licenses.md`. No GPL-incompatible dependency was found.
-
-## Verification notes
-
-Local npm tests, `git diff --check`, and `scripts/audit_npm_licenses.mjs` passed. Cargo is unavailable in this sandbox; Actions is the verification source. Run 49800294119 passed all CI jobs, including both Rust toolchains. CI rustfmt made no additional changes.
-
-## Scope boundary
-
-Phase 1 is complete on the evidence of the passing Actions run above. Stop here. No Phase 2 implementation is authorized without explicit user approval.
+1,000 live targets; 993 initial successes, 7 failures; 7/7 failed-only retry; 5 calls; 3,370 JSON-RPC bytes (~843 rough tokens). See `bench/ss_batch_metrics.md`.
