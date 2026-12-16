@@ -6,8 +6,7 @@ Phase 1 benchmark target. The 1,000-object integration scenario is in
 `crates/ss-scene-api/tests/batch_api.rs`; it creates 1,000 matching candidates, returns 993 successes
 and 7 structured failures, fetches only the failure page, and retries only those seven IDs. The
 actual stdio MCP transport measurement is performed by `bench/ss_mcp_workflow_bench.mjs`, which
-records response line bytes for sync, batch, failure-page, remedial sync and retry calls. MCP unit
-tests also exercise the tool handler and undo.
+records response line bytes for sync, batch, failure-page, remedial sync and retry calls against 1,000 live Scene parts. A single fixture-creation `eval` builds those parts but is excluded from the repeated workflow call/response budget; the report focuses on the five SS batch orchestration calls. MCP unit tests also exercise live synchronization and paired undo.
 
 ## Measurement rules
 
@@ -34,5 +33,23 @@ Run [49781981083](https://github.com/8dia479/SYLAVIS/actions/runs/49781981083), 
 
 The benchmark integration test and live stdio MCP process both passed in this run. No wall-clock
 latency or model-specific tokenization was recorded.
+
+Run [49793652187](https://github.com/8dia479/SYLAVIS/actions/runs/49793652187), commit
+`4b15af9ecb7129029595ad97b0c859d25860321b`, exercised 1,000 real live Scene parts, including one
+fixture `eval` whose complete observation was counted in the original capture:
+
+| Metric | Measured result |
+|---|---:|
+| Candidate objects | 1,000 |
+| Initial success / failure | 993 / 7 |
+| Failed-only retry success | 7 / 7 |
+| Total MCP calls including fixture eval | 6 |
+| Complete JSON-RPC response bytes including fixture eval | 707,435 |
+| Rough estimate including fixture eval | 176,859 (ceil(bytes / 4), not tokenizer-exact) |
+
+Because the eval response includes the entire initial Scene observation, it dominates the total and is
+not representative of the repeated SS orchestration budget. The benchmark now separates this one-time
+fixture call from the five sync/apply/page/remediate/retry workflow calls; the revised result is pending
+Actions run.
 - Future benchmark record should include OS/CPU, Rust version, object count, match/failure count,
   number of tool calls, response byte lengths, token estimation method, elapsed time and commit hash.

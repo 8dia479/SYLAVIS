@@ -29,12 +29,12 @@ async function nextLine() {
 let rpcId = 0;
 let toolCalls = 0;
 let responseBytes = 0;
-async function callTool(name, arguments_) {
+async function callTool(name, arguments_, includeInBudget = true) {
   const id = ++rpcId;
-  toolCalls++;
+  if (includeInBudget) toolCalls++;
   child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: arguments_ } })}\n`);
   const line = await nextLine();
-  responseBytes += Buffer.byteLength(line, 'utf8');
+  if (includeInBudget) responseBytes += Buffer.byteLength(line, 'utf8');
   const response = JSON.parse(line);
   if (response.error) throw new Error(`${name} RPC error: ${JSON.stringify(response.error)}`);
   const result = response.result;
@@ -47,7 +47,8 @@ try {
     name: `Road_${String(i).padStart(4, '0')}`,
   }));
   const sceneScript = objects.map(object => `${object.name}=box(1,1,1)`).join('\n');
-  await callTool('eval', { code: sceneScript });
+  // Fixture creation response is intentionally outside the repeated batch workflow budget.
+  await callTool('eval', { code: sceneScript }, false);
   await callTool('ss_sync', { locked_ids: objects.slice(993).map(object => object.id) });
   const first = JSON.parse(await callTool('ss_batch', { request: {
     operation_id: 'ci-bench-initial', idempotency_key: 'ci-bench-initial', dry_run: false,

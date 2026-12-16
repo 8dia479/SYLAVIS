@@ -5,7 +5,7 @@
 - **Recorded:** 2026-12-16 UTC
 - **Branch:** `arena/648d166b-sylavis`
 - **Phase:** Phase 0/1 in progress; GitHub Actions is the required Rust verification source; no completion claims
-- **Latest Actions:** [run 49792493776](https://github.com/8dia479/SYLAVIS/actions/runs/49792493776), commit `eadc43ea80b070b4916acc5c0d0ddf26cfb4ebad`
+- **Latest passing Actions:** [run 49793652187](https://github.com/8dia479/SYLAVIS/actions/runs/49793652187), commit `4b15af9ecb7129029595ad97b0c859d25860321b`
 - **Upstream base:** Sculta `bdf85539a2b458ba50e2acd92ec8a15d3bbc048b`
 
 ## Completed
@@ -26,7 +26,7 @@
 - Full-workspace formatting includes inherited Sculta drift. Dedicated formatting is kept separate from Rust build/test/Clippy and limited to SS-authored files, avoiding unrelated upstream rewrites.
 - Run 49782870177 exposed a Python inventory-reporting bug after Cargo metadata generation. It was corrected; run 49783458598 subsequently passed metadata and cargo-deny.
 - Rustfmt diffs show substantial inherited formatting drift in the MCP main file. SS handlers were moved into standalone `ss_tools.rs` so SS-authored Rust can be checked independently.
-- Run 49790793879 found two additional post-MSRV `usize::is_multiple_of` calls in `sculta-print/src/lib.rs` tests; replaced them with `% 4 != 0`. Run 49791374914 then passed full Rust 1.82 and stable workspace build/test/Clippy, upstream build/default tests, formatter job, dependency audit, npm, path guard, OpenCASCADE, and 993/7 live MCP benchmark. This was the first all-green Actions run in this iteration. Live Scene sync/shared undo code was added in commit `eadc43e`; Rust stable and 1.82 build/test/Clippy, npm, upstream, audit, format, OCCT, and 993/7 unit test passed there. The stdio benchmark failed because it still called the former synthetic-object `ss_sync` signature. Updated it to create 1,000 real Scene parts via MCP eval, use the new `locked_ids` overlay, and retry the failed IDs. This updated live MCP workflow and its response budget need a passing Actions run.
+- Run 49790793879 found two additional post-MSRV `usize::is_multiple_of` calls in `sculta-print/src/lib.rs` tests; replaced them with `% 4 != 0`. Run 49791374914 then passed full Rust 1.82 and stable workspace build/test/Clippy, upstream build/default tests, formatter job, dependency audit, npm, path guard, OpenCASCADE, and 993/7 live MCP benchmark. This was the first all-green Actions run in this iteration. Live Scene sync/shared undo code was added in `eadc43e`. Run 49792493776 verified both Rust matrix jobs, npm, upstream, audit, format, OCCT and the unit benchmark, but the MCP benchmark still used the obsolete synthetic-object sync signature. Run 49793652187 passed every job after the benchmark created 1,000 real Scene parts via MCP eval, used `locked_ids`, and retried failed IDs. The measured end-to-end included fixture eval response: six calls, 707,435 JSON-RPC response bytes (~176,859 rough tokens by bytes/4). This is inflated by the one-time full Scene observation from fixture creation, not the repeated SS batch workflow. Updated the benchmark to exclude fixture setup from the orchestration budget (five SS calls) and will record its separate measurement after CI.
 
 ## Test results
 
@@ -44,7 +44,7 @@
 - Scene identity is part-name based upstream; SS stable IDs and metadata overlay still need design and
   integration tests.
 - Renderer expansion-versus-replacement decision intentionally not made.
-- The latest successful verification is run 49791374914 on commit `c84ba19`; current working-tree changes are not yet validated. The live Scene MCP regression and shared-undo behavior must pass on a pushed revision before Phase 1 completion. Do not mark Phase 1 complete.
+- Run 49793652187 on commit `4b15af9` passes all workflow jobs, including live Scene sync/shared undo MCP regression, but the benchmark's one-time fixture response is excluded in the updated script and must be remeasured. Current working-tree benchmark/report changes are not validated. Instances and rename identity migration remain open; npm dependency license notices also need verification. Do not mark Phase 1 complete.
 
 ## Next work
 
