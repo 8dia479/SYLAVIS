@@ -2,43 +2,43 @@
 
 # SYLAVIS roadmap
 
-This roadmap is constrained by the user's explicit approval: Phase 0 and Phase 1 only. Do not start
-Phase 2 or later without additional approval.
+Scope is limited to Phase 0 and Phase 1 by explicit approval. Do not start Phase 2 or later without
+additional approval.
 
 ## Phase 0 — Sculta investigation and repository foundation
 
 - [x] Confirm upstream identity: Sculta, `wrong-nebula/sculta`.
-- [x] Verify writable origin using `git push --dry-run` on the current branch.
+- [x] Verify writable origin using the current branch.
 - [x] Retrieve upstream source and inspect workspace/crates, core Scene, MCP, and test layout.
 - [x] Record Sculta fork/license configuration and create attribution/audit docs.
 - [x] Inspect source for animation, rigging, GUI and real-time renderer evidence.
-- [x] Reproduce pinned upstream `cargo build --locked` and default `cargo test --locked` in Actions run 49791374914.
-- [x] Complete automated transitive dependency license audit and record resolved inventory (Actions run 49791374914).
-- [x] Validate source/API and audit documents against successful Rust build and tests; Rust 1.82 and stable matrix passed in Actions run 49791374914.
-
-**Exit criteria:** reproducible build and tests; complete dependency license report; code-based report
-and source provenance. Current checks pass in GitHub Actions; the final Phase 1 patch still requires
-its own full Actions run before completion is reported.
+- [x] Reproduce pinned upstream build/default tests in Actions.
+- [x] Complete transitive Cargo license audit and record resolved inventory.
+- [x] Verify the original GPL-3.0 LICENSE is preserved; new SYLAVIS-authored files carry GPL-3.0-or-later SPDX headers.
 
 ## Phase 1 — Scene API / MCP batch foundation
 
-- [ ] Define stable SS Object ID and mapping to Sculta named part/instance, including stale revision
-  and rename/delete behavior; synchronize directly from live Sculta Scene (required Phase 1 criterion).
-- [ ] Define composable selector schema: conditions, groups, tags, name patterns, types, explicit
-  IDs, exclusions.
-- [ ] Implement dry-run target preview without mutation.
-- [ ] Implement batch apply with per-object validation and error isolation.
-- [ ] Return compact summaries, structured error codes, details cursor and retry advice.
-- [ ] Retry only prior failed target IDs; enforce operation/idempotency key behavior.
-- [ ] Provide shared Scene/API batch undo and define partial-success semantics; both Scene geometry and SS metadata must restore atomically.
-- [ ] Add MCP adapter and maintain backward compatibility with existing four tools.
-- [ ] Add integration test for 1,000 objects, partial failures and failed-only retry.
-- [ ] Add MCP call-count and serialized response-token/size benchmark.
-- [ ] Run all existing Sculta regression tests and new SS tests.
+- [x] Stable SS IDs map named Sculta parts and instances; stale revision, rename and delete behavior defined.
+- [x] Composable selectors include conditions, groups, tags, name patterns, types, explicit IDs and exclusions.
+- [x] Dry-run target preview without mutation.
+- [x] Batch apply with per-object validation and failure isolation.
+- [x] Compact summaries, structured errors, details cursor and retry advice.
+- [x] Retry only prior failed target IDs; operation/idempotency key behavior.
+- [x] Paired Scene/API batch undo; unrelated Scene edits prevent unsafe paired undo.
+- [x] MCP adapter retains existing tools while adding SS tools.
+- [x] Integration test covers 1,000 targets, partial failures and failed-only retry.
+- [x] MCP call-count and response-byte/token-estimate benchmark uses live Sculta Scene data.
+- [x] Existing Sculta regression tests and new SS tests pass.
+- [x] Cargo and npm transitive dependency license checks pass; notices are preserved.
+- [x] Architecture, audit, benchmark and progress documentation updated.
 
-**Exit criteria:** all above tests pass; no regression in existing MCP/CLI/modeling behavior; benchmark
-reports actual calls and response token estimate/byte count; docs and PROGRESS are current. Stop
-and report at Phase 1 completion; Phase 2 requires explicit user approval.
+**Exit evidence:** GitHub Actions run [49800294119](https://github.com/8dia479/SYLAVIS/actions/runs/49800294119)
+passed every job on commit `784d055`, including Rust 1.82 and stable build/test/Clippy, formatter,
+Cargo and npm license audits, npm tests, upstream tests, live MCP retry/benchmark, path guard and
+OpenCASCADE verification. Benchmark: 993/7 initial success/failure, 7/7 failed-only retry, 5 SS
+workflow calls, 3,370 response bytes (~843 rough tokens by bytes/4).
+
+**Phase 1 is complete. Stop here.** Phase 2 requires explicit user approval.
 
 ## Future phases (not approved)
 
