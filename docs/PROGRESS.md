@@ -17,13 +17,13 @@
 - Inspected Cargo workspace layout, core `Scene`, MCP tool surface, test locations, and source symbols
   for animation, rigging, GUI and rendering.
 - `npm ci`: passed; 3 packages audited, zero vulnerabilities reported. This is not a license audit.
+- `npm test`: passed; WASM Boolean policy, npm smoke/API/CLI/MCP tests, and documentation recipe checks passed.
 
 ## Test results
 
 - Rust build/tests: **not run**. `cargo` and `rustc` are not installed in the sandbox. This blocks
   completion of Phase 0 and makes Rust implementation validation unavailable at present.
-- npm CI install: passed. No npm test suite run yet; the package's test scripts invoke Node and should
-  be tested separately.
+- npm test: passed. WASM Boolean policy, npm smoke/API/CLI/MCP tests, and documentation recipe checks passed.
 - Dependency audit: provisional only; automated Cargo package metadata/license check is blocked by
   missing Rust tooling.
 
@@ -47,5 +47,6 @@
 
 ## Last commit
 
-Not yet committed at time of checkpoint creation. Update this field to the actual commit hash and
-record time in the same commit as each checkpoint.
+`6b293c8` — SYLAVIS foundation: import Sculta GPL source and Phase 0 audit docs (2026-12-16 UTC).
+This record refers to the preceding verified checkpoint commit; the commit containing this update
+cannot embed its own hash.
