@@ -7,11 +7,14 @@ Audit date: 2026-12-16. Upstream revision: `bdf85539a2b458ba50e2acd92ec8a15d3bbc
 ## Scope and result
 
 Reviewed workspace Cargo manifests, `Cargo.lock`, the npm lock/package manifest, and installed npm
-package metadata. No known GPL-incompatible dependency was identified. This is a **provisional
-source/metadata review**, not a certified full dependency audit: `cargo`, `rustc`, `cargo metadata`,
-and `cargo-deny` are not installed in this sandbox, so Cargo registry license fields and all target-
-specific optional dependency resolution could not be machine-verified. Do not represent this audit as
-fully closed until the required Rust checks are run in a Rust-enabled environment.
+package metadata. No GPL-incompatible dependency has been identified. GitHub Actions run
+[49781258266](https://github.com/8dia479/SYLAVIS/actions/runs/49781258266) successfully executed
+`cargo metadata --locked --format-version 1` and `cargo deny check licenses`. The resolved package
+inventory was uploaded as an artifact, but this sandbox cannot fetch GitHub's external artifact
+storage host; a subsequent attempt to print the inventory in check annotations was interrupted by a
+metadata-step failure in run [49781981083](https://github.com/8dia479/SYLAVIS/actions/runs/49781981083).
+The machine-readable dependency inventory must still be copied into this report before the audit is
+considered fully documented. The audit is therefore **passing in CI but documentation-incomplete**.
 
 | Dependency set | Declared / observed license | Relationship | Result |
 |---|---|---|---|

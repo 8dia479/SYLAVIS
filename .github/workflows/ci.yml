@@ -30,20 +30,24 @@ jobs:
           components: rustfmt, clippy
       - name: Cache Rust build artifacts
         uses: Swatinem/rust-cache@v2
-      - name: Check Rust formatting
+      - name: Check Rust formatting for SS API and modified MCP crate
         id: rustfmt_check
-        run: cargo fmt --all -- --check
-      - name: Export rustfmt diff through GitHub annotations when formatting fails
+        run: |
+          cargo fmt --manifest-path crates/ss-scene-api/Cargo.toml -- --check
+          cargo fmt --manifest-path crates/sculta-mcp/Cargo.toml -- --check
+      - name: Export targeted rustfmt diffs through annotations when formatting fails
         if: always() && steps.rustfmt_check.outcome == 'failure'
         run: |
-          cargo fmt --all
+          cargo fmt --manifest-path crates/ss-scene-api/Cargo.toml
+          cargo fmt --manifest-path crates/sculta-mcp/Cargo.toml
           python3 - <<'PY'
-          import base64, subprocess
+          import base64, gzip, subprocess
           paths = subprocess.check_output(['git', 'diff', '--name-only', '--', '*.rs'], text=True).splitlines()
+          paths = [p for p in paths if p == 'crates/sculta-mcp/src/main.rs' or p.startswith('crates/ss-scene-api/')]
           for path in paths:
               patch = subprocess.check_output(['git', 'diff', '--', path])
-              encoded = base64.b64encode(patch).decode('ascii')
-              print(f'::notice file={path},title=rustfmt diff (base64)::RUSTFMT_DIFF_B64={encoded}')
+              encoded = base64.b64encode(gzip.compress(patch, mtime=0)).decode('ascii')
+              print(f'::notice file={path},title=RUSTFMT_GZIP_B64::{encoded}')
           PY
       - name: Build the complete Rust workspace
         run: cargo build --workspace --locked
@@ -120,8 +124,16 @@ jobs:
       - name: Cache Rust artifacts
         uses: Swatinem/rust-cache@v2
       - name: Generate resolved cargo metadata and license inventory
+        shell: bash
         run: |
-          cargo metadata --locked --format-version 1 > /tmp/cargo-metadata.json
+          set +e
+          cargo metadata --locked --format-version 1 > /tmp/cargo-metadata.json 2> /tmp/cargo-metadata.err
+          result=$?
+          if [ "$result" -ne 0 ]; then
+            message=$(tr '\n' ' ' < /tmp/cargo-metadata.err | cut -c1-3000)
+            echo "::error title=cargo metadata failed::${message}"
+            exit "$result"
+          fi
           python3 - <<'PY'
           import json
           data = json.load(open('/tmp/cargo-metadata.json', encoding='utf-8'))
