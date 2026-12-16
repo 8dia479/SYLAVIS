@@ -5,7 +5,7 @@
 - **Recorded:** 2026-12-16 UTC
 - **Branch:** `arena/648d166b-sylavis`
 - **Phase:** Phase 0/1 in progress; GitHub Actions is the required Rust verification source; no completion claims
-- **Latest Actions:** [run 49783458598](https://github.com/8dia479/SYLAVIS/actions/runs/49783458598), commit `0488824ec5e15ebc89092c631df3ce5d6a7572d1`
+- **Latest Actions:** [run 49785030391](https://github.com/8dia479/SYLAVIS/actions/runs/49785030391), commit `03c19aa01c48efe52e0660b5072d9a567ecc8057`
 - **Upstream base:** Sculta `bdf85539a2b458ba50e2acd92ec8a15d3bbc048b`
 
 ## Completed
@@ -26,7 +26,8 @@
 - Full-workspace `cargo fmt --all -- --check` failed on inherited Sculta files (e.g. CAD/CLI); CI now checks SYLAVIS-authored Rust sources to avoid mass unrelated formatting changes.
 - Run 49782870177 exposed a Python inventory-reporting bug after Cargo metadata generation. It was corrected; run 49783458598 subsequently passed metadata and cargo-deny.
 - Rustfmt diffs show substantial inherited formatting drift in the MCP main file. SS handlers were moved into standalone `ss_tools.rs` so SS-authored Rust can be checked independently.
-- Rust integration and MCP tests remain unverified locally; they are scheduled in the GitHub Actions workflow.
+- Run 49785030391: upstream build/default tests, license audit, benchmark, npm, path guard, and OCCT passed. Rust formatting still failed (the `ss-scene-api/src/lib.rs` diff was truncated by a single-annotation size cap); Rust workspace build/test/Clippy were consequently skipped. Workflow now splits compressed formatting payloads into small ordered annotation chunks.
+- Rust integration and MCP tests are validated by CI only; the SS workspace build/test/Clippy stages remain unverified until the formatting gate passes.
 
 ## Test results
 
@@ -46,11 +47,11 @@
 
 ## Next work
 
-1. Retrieve rustfmt diffs, format changed Rust files, then push and rerun Actions.
-2. Use the next run to surface actual benchmark JSON and full resolved dependency license inventory as GitHub annotations; update the audit record.
-3. Fix any subsequent compile/test failures from Actions; upstream baseline and first license run passed, with no detected GPL incompatibility.
+1. Retrieve the full `ss-scene-api/src/lib.rs` rustfmt patch from chunked annotations, apply it, and rerun Actions.
+2. Fix subsequent Rust build/test/Clippy failures surfaced after formatting.
+3. Complete live Scene synchronization and shared undo, then rerun all Phase 1 validations; npm license notice verification remains open.
 4. Complete live Scene synchronization and shared undo integration, then rerun all validation jobs before any Phase 1 completion claim.
 
 ## Last commit
 
-`0488824` — SS CI: repair license inventory reporting and rustfmt diagnostics (2026-12-16 UTC). This is the prior pushed checkpoint; the modularized SS MCP handler and formatter adjustments are pending.
+`03c19aa` — SS docs: record resolved dependency license inventory (2026-12-16 UTC). Chunked rustfmt diagnostics are being prepared for the next Actions run.

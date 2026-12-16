@@ -47,7 +47,10 @@ jobs:
           for path in paths:
               patch = subprocess.check_output(['git', 'diff', '--', path])
               encoded = base64.b64encode(lzma.compress(patch, preset=9)).decode('ascii')
-              print(f'::notice file={path},title=RUSTFMT_LZMA_B64::RUSTFMT_LZMA_B64={encoded}')
+              chunks = [encoded[i:i+1700] for i in range(0, len(encoded), 1700)]
+              for index, chunk in enumerate(chunks, 1):
+                  title = f'RUSTFMT_LZMA_{path.replace("/", "_")}_{index}_OF_{len(chunks)}'
+                  print(f'::notice file={path},title={title}::RUSTFMT_LZMA_B64={chunk}')
           PY
       - name: Build the complete Rust workspace
         run: cargo build --workspace --locked
