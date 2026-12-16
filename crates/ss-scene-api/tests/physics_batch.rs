@@ -70,7 +70,7 @@ fn physics_batch_actions_are_atomic_per_target_and_failed_only_retryable() {
     assert_eq!((report.succeeded, report.failed), (1, 1));
     assert_eq!(
         api.objects()["a"].properties["physics.gravity"],
-        json!([0.0, -9.81, 0.0])
+        json!([0.0f32, -9.81f32, 0.0f32])
     );
     let retry = batch(
         &mut api,
