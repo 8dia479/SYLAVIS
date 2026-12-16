@@ -109,6 +109,13 @@ fn thousand_objects_partial_failure_retry_only_failed_undo_and_idempotency() {
     assert!(replay.replayed);
     assert_eq!(replay.succeeded, 7);
     assert!(api.undo());
+    assert!(api
+        .objects()
+        .get("obj-0999")
+        .unwrap()
+        .properties
+        .contains_key("material_preset"));
+    assert!(api.undo());
     assert!(!api
         .objects()
         .get("obj-0999")

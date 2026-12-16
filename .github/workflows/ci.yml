@@ -77,9 +77,16 @@ jobs:
             tail -n 35 /tmp/cargo-test.log
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$result" -ne 0 ]; then
+            tail -n 45 /tmp/cargo-test.log | while IFS= read -r line; do
+              safe=$(printf '%s' "$line" | cut -c1-180)
+              echo "::error title=RUST_TEST_FAILURE::${safe}"
+            done
+          fi
           exit "$result"
       - name: Run Clippy (warnings are recorded, not denied)
-        run: cargo clippy --workspace --all-targets --locked 2>&1 | tee /tmp/clippy.log
+        shell: bash
+        run: set -o pipefail; cargo clippy --workspace --all-targets --locked 2>&1 | tee /tmp/clippy.log
       - name: Summarize Clippy warnings
         if: always()
         shell: bash
