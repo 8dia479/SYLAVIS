@@ -5,7 +5,7 @@
 - **Recorded:** 2026-12-16 UTC
 - **Branch:** `arena/648d166b-sylavis`
 - **Phase:** Phase 0/1 in progress; GitHub Actions is the required Rust verification source; no completion claims
-- **Latest Actions:** [run 49786866245](https://github.com/8dia479/SYLAVIS/actions/runs/49786866245), formatter auto-push `07a2620794474df4f331d1800de112afb49677b9`
+- **Latest Actions:** [run 49787509670](https://github.com/8dia479/SYLAVIS/actions/runs/49787509670), source commit `23fec13b7dee0bba43181b1ada11a690328f6e8a`
 - **Upstream base:** Sculta `bdf85539a2b458ba50e2acd92ec8a15d3bbc048b`
 
 ## Completed
@@ -26,7 +26,7 @@
 - Full-workspace formatting includes inherited Sculta drift. Dedicated formatting is kept separate from Rust build/test/Clippy and limited to SS-authored files, avoiding unrelated upstream rewrites.
 - Run 49782870177 exposed a Python inventory-reporting bug after Cargo metadata generation. It was corrected; run 49783458598 subsequently passed metadata and cargo-deny.
 - Rustfmt diffs show substantial inherited formatting drift in the MCP main file. SS handlers were moved into standalone `ss_tools.rs` so SS-authored Rust can be checked independently.
-- Run 49786200610: formatter job auto-pushed `07a2620`; workspace build passed, test failed, Clippy skipped. Run 49786866245 then surfaced a compile error from the MCP test module after its `ObjectRecord` import was removed during module extraction; this was restored in the test module. Failure-tail annotations now reveal compiler/test details despite artifact log host restrictions. Run 49786866245's benchmark job also failed for this compile error; other non-Rust jobs passed.
+- Run 49786866245 exposed missing `ObjectRecord` import in MCP unit tests; restored it. Run 49787509670 compiled the full workspace and the formatter job succeeded, but both Rust test suites and the targeted 993/7 test still failed. Upstream baseline, audit, npm, path guard and OCCT passed. The error lines were outside the emitted diagnostic tail, so CI diagnostics now extract only failing test names, panics, assertions, and Cargo error summaries from test output.
 
 ## Test results
 

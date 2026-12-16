@@ -78,8 +78,8 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$result" -ne 0 ]; then
-            tail -n 45 /tmp/cargo-test.log | while IFS= read -r line; do
-              safe=$(printf '%s' "$line" | cut -c1-180)
+            grep -E 'FAILED|panicked|assertion|error:|test result: FAILED|failures:' /tmp/cargo-test.log | head -n 80 | while IFS= read -r line; do
+              safe=$(printf '%s' "$line" | cut -c1-220)
               echo "::error title=RUST_TEST_FAILURE::${safe}"
             done
           fi
