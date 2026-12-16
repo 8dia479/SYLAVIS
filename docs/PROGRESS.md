@@ -5,7 +5,7 @@
 - **Recorded:** 2026-12-16 UTC
 - **Branch:** `arena/648d166b-sylavis`
 - **Phase:** Phase 0/1 in progress; GitHub Actions is the required Rust verification source; no completion claims
-- **Latest Actions:** [run 49785030391](https://github.com/8dia479/SYLAVIS/actions/runs/49785030391), commit `03c19aa01c48efe52e0660b5072d9a567ecc8057`
+- **Latest Actions:** [run 49785668470](https://github.com/8dia479/SYLAVIS/actions/runs/49785668470), commit `69362c6e3583a50cdefc34f96ef238771b083149`
 - **Upstream base:** Sculta `bdf85539a2b458ba50e2acd92ec8a15d3bbc048b`
 
 ## Completed
@@ -23,21 +23,20 @@
 - `git diff --check`: passed for the CI/benchmark working tree.
 - CI run 49783458598: pinned upstream build/default tests, dependency license audit, 993/7 integration + live MCP benchmark, npm, path guard and OCCT jobs passed. Rust validation still failed at targeted formatting; build/test/clippy were skipped.
 - Benchmark measured by actual stdio MCP process: 1,000 targets; 993 success/7 failed; retry 7/7; 5 MCP tool calls including initial/remediation sync; 3,142 JSON-RPC response bytes; rough estimate 786 tokens (bytes/4, not tokenizer-exact). Same metrics in runs 49781981083 and 49783458598.
-- Full-workspace `cargo fmt --all -- --check` failed on inherited Sculta files (e.g. CAD/CLI); CI now checks SYLAVIS-authored Rust sources to avoid mass unrelated formatting changes.
+- Full-workspace formatting includes inherited Sculta drift. Dedicated formatting is kept separate from Rust build/test/Clippy and limited to SS-authored files, avoiding unrelated upstream rewrites.
 - Run 49782870177 exposed a Python inventory-reporting bug after Cargo metadata generation. It was corrected; run 49783458598 subsequently passed metadata and cargo-deny.
 - Rustfmt diffs show substantial inherited formatting drift in the MCP main file. SS handlers were moved into standalone `ss_tools.rs` so SS-authored Rust can be checked independently.
-- Run 49785030391: upstream build/default tests, license audit, benchmark, npm, path guard, and OCCT passed. Rust formatting still failed (the `ss-scene-api/src/lib.rs` diff was truncated by a single-annotation size cap); Rust workspace build/test/Clippy were consequently skipped. Workflow now splits compressed formatting payloads into small ordered annotation chunks.
-- Rust integration and MCP tests are validated by CI only; the SS workspace build/test/Clippy stages remain unverified until the formatting gate passes.
+- Run 49785668470: upstream build, license audit, benchmark, npm, path guard, and OCCT passed. Rust formatting failed again; diagnostic payload chunking proved unreliable because annotations were still emitted/truncated as single notes. Per user direction, formatting is no longer a gate for build/test/Clippy; a dedicated workflow job formats SS-owned sources and commits/pushes fixes automatically. Rust validation continues independently.
 
 ## Test results
 
 - Local Rust build/tests: **not run**; `cargo` and `rustc` are not installed. Per user direction, Rust verification is now GitHub Actions-based. Previous installation attempts:  `sudo -n apt-get install -y rustup rustc cargo` failed with `E: Unable to locate package` for all three packages (the configured local apt package indexes do not contain them); `gh release view -R rust-lang/rustup` returned `release not found` (rustup-init is not published there as a GitHub release). The official Rust distribution host needed for rustup/toolchain components is outside this sandbox's configured outbound host allowlist. Phase 0 and Rust implementation validation remain blocked.
 - npm test: passed. WASM Boolean policy, npm smoke/API/CLI/MCP tests, and documentation recipe checks passed.
-- Dependency audit: `cargo metadata` and `cargo deny check licenses` passed in run 49783458598; no incompatible license was reported. Exact resolved package/version inventory still needs to be recorded in `dependency-audit.md`.
+- Dependency audit: `cargo metadata` and `cargo deny check licenses` passed in runs 49783458598, 49784294849, and 49785668470. Full resolved package/version/license inventory is recorded in `docs/licensing/dependency-audit.md`; no incompatible Rust license was reported.
 
 ## Incomplete / known issues
 
-- Phase 0 upstream build/default tests and latest cargo-deny audit pass in CI. Phase 0 remains open until the full resolved dependency inventory is recorded and the current baseline is reconciled.
+- Phase 0 upstream build/default tests and latest cargo-deny audit pass in CI. Phase 0 remains open until Rust workspace validation and npm license notice verification are complete.
 - Original SYLAVIS repository contained only an Apache-2.0 LICENSE. It has been replaced by the
   upstream Sculta GPL-3.0 text according to the approved requirement; this difference is documented.
 - Scene identity is part-name based upstream; SS stable IDs and metadata overlay still need design and
@@ -47,11 +46,11 @@
 
 ## Next work
 
-1. Retrieve the full `ss-scene-api/src/lib.rs` rustfmt patch from chunked annotations, apply it, and rerun Actions.
-2. Fix subsequent Rust build/test/Clippy failures surfaced after formatting.
-3. Complete live Scene synchronization and shared undo, then rerun all Phase 1 validations; npm license notice verification remains open.
-4. Complete live Scene synchronization and shared undo integration, then rerun all validation jobs before any Phase 1 completion claim.
+1. Run the independent CI formatter and confirm its auto-commit/push behavior.
+2. Fix compile, integration-test, or Clippy issues revealed by the now-unblocked Rust validation stages.
+3. Complete live Scene synchronization and shared undo with regression tests.
+4. Verify npm dependency licenses/notices, then rerun all Phase 1 checks.
 
 ## Last commit
 
-`03c19aa` — SS docs: record resolved dependency license inventory (2026-12-16 UTC). Chunked rustfmt diagnostics are being prepared for the next Actions run.
+`69362c6` — SS CI: chunk large rustfmt patches safely (2026-12-16 UTC). The formatter and validation decoupling changes are pending.

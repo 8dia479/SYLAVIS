@@ -8,11 +8,44 @@ on:
     branches: ["main"]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  format-fix:
+    name: Format SS Rust sources and push fixes
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+          token: ${{ github.token }}
+      - name: Install stable Rust formatter
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Format SS-authored Rust sources
+        run: |
+          cargo fmt --manifest-path crates/ss-scene-api/Cargo.toml
+          rustfmt --edition 2021 crates/sculta-mcp/src/ss_tools.rs
+      - name: Commit and push formatter changes
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add crates/ss-scene-api crates/sculta-mcp/src/ss_tools.rs
+          if git diff --cached --quiet; then
+            echo "No formatting changes needed."
+            exit 0
+          fi
+          git commit -m "SS CI: apply rustfmt to authored Rust sources"
+          git push origin "${GITHUB_HEAD_REF:-${GITHUB_REF_NAME}}"
+
   rust-validation:
     name: Rust validation (${{ matrix.rust }})
     runs-on: ubuntu-latest
@@ -30,28 +63,6 @@ jobs:
           components: rustfmt, clippy
       - name: Cache Rust build artifacts
         uses: Swatinem/rust-cache@v2
-      - name: Check Rust formatting for SS-authored Rust sources
-        id: rustfmt_check
-        run: |
-          cargo fmt --manifest-path crates/ss-scene-api/Cargo.toml -- --check
-          rustfmt --check --edition 2021 crates/sculta-mcp/src/ss_tools.rs
-      - name: Export targeted rustfmt diffs through annotations when formatting fails
-        if: always() && steps.rustfmt_check.outcome == 'failure'
-        run: |
-          cargo fmt --manifest-path crates/ss-scene-api/Cargo.toml
-          rustfmt --edition 2021 crates/sculta-mcp/src/ss_tools.rs
-          python3 - <<'PY'
-          import base64, lzma, subprocess
-          paths = subprocess.check_output(['git', 'diff', '--name-only', '--', '*.rs'], text=True).splitlines()
-          paths = [p for p in paths if p == 'crates/sculta-mcp/src/ss_tools.rs' or p.startswith('crates/ss-scene-api/')]
-          for path in paths:
-              patch = subprocess.check_output(['git', 'diff', '--', path])
-              encoded = base64.b64encode(lzma.compress(patch, preset=9)).decode('ascii')
-              chunks = [encoded[i:i+1700] for i in range(0, len(encoded), 1700)]
-              for index, chunk in enumerate(chunks, 1):
-                  title = f'RUSTFMT_LZMA_{path.replace("/", "_")}_{index}_OF_{len(chunks)}'
-                  print(f'::notice file={path},title={title}::RUSTFMT_LZMA_B64={chunk}')
-          PY
       - name: Build the complete Rust workspace
         run: cargo build --workspace --locked
       - name: Run complete Rust workspace tests
