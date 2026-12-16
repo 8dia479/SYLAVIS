@@ -5,7 +5,7 @@
 - **Recorded:** 2026-12-16 UTC
 - **Branch:** `arena/648d166b-sylavis`
 - **Phase:** Phase 0/1 in progress; GitHub Actions is the required Rust verification source; no completion claims
-- **Latest Actions:** [run 49788222280](https://github.com/8dia479/SYLAVIS/actions/runs/49788222280), source commit `213d181aba76b0db61036a82a68baffa8c830ee4`
+- **Latest Actions:** [run 49788887438](https://github.com/8dia479/SYLAVIS/actions/runs/49788887438), source commit `b4d0f9f4eef4b5ed5fedea87ca7c77f712108344`
 - **Upstream base:** Sculta `bdf85539a2b458ba50e2acd92ec8a15d3bbc048b`
 
 ## Completed
@@ -26,7 +26,7 @@
 - Full-workspace formatting includes inherited Sculta drift. Dedicated formatting is kept separate from Rust build/test/Clippy and limited to SS-authored files, avoiding unrelated upstream rewrites.
 - Run 49782870177 exposed a Python inventory-reporting bug after Cargo metadata generation. It was corrected; run 49783458598 subsequently passed metadata and cargo-deny.
 - Rustfmt diffs show substantial inherited formatting drift in the MCP main file. SS handlers were moved into standalone `ss_tools.rs` so SS-authored Rust can be checked independently.
-- Run 49787509670 compiled the workspace but test failures remained. Run 49788222280's targeted test identified the issue: the undo assertion checked a locked object whose preset had only been applied by the retry, so undo correctly removed it. The second assertion was adjusted to inspect an initially successful object, verifying each historical snapshot in order. Workspace tests are using concise test-failure annotations for further diagnosis.
+- Run 49788887438: formatter, dependency license audit, upstream baseline, npm, path guard, OCCT, and 993/7+MCP benchmark passed. Rust stable full workspace build/test/Clippy all passed. Rust 1.82 build passed, but its full workspace test step still failed without useful filtered diagnostics. CI now falls back to publishing the last 100 sanitized lines when no test failure markers match; the next run will expose the legacy-toolchain failure directly.
 
 ## Test results
 
@@ -53,4 +53,4 @@
 
 ## Last commit
 
-`69362c6` — SS CI: chunk large rustfmt patches safely (2026-12-16 UTC). The formatter and validation decoupling changes are pending.
+`b4d0f9f` — SS tests: verify undo across successive batch snapshots (2026-12-16 UTC). Current CI diagnostic fallback updates are pending.
