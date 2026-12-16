@@ -156,8 +156,8 @@ fn tools_schema() -> Value {
         },
         {
             "name": "ss_sync",
-            "description": "Replace SS object identity/metadata index from the current scene adapter snapshot.",
-            "inputSchema": {"type":"object","properties":{"objects":{"type":"array","items":{"type":"object"}}},"required":["objects"]}
+            "description": "Synchronize the SS object index from the current live Sculta Scene.",
+            "inputSchema": {"type":"object","properties":{}}
         },
         {
             "name": "ss_batch",
@@ -458,8 +458,13 @@ fn handle_tool_call(scene: &mut Scene, name: &str, args: &Value) -> ToolCallResu
     }
 }
 
-fn handle_ss_tool_call(api: &mut SceneApi, name: &str, args: &Value) -> ToolCallResult {
-    match ss_tools::handle(api, name, args) {
+fn handle_ss_tool_call(
+    api: &mut SceneApi,
+    scene: &mut Scene,
+    name: &str,
+    args: &Value,
+) -> ToolCallResult {
+    match ss_tools::handle(api, scene, name, args) {
         Ok(text) => ToolCallResult::ok_with_pngs(text, vec![]),
         Err(error) => ToolCallResult::err(error),
     }
@@ -509,7 +514,7 @@ const TOOL_ARGUMENTS: &[(&str, &[&str])] = &[
     ("inspect", &["lint", "part", "topic"]),
     ("tx", &["action", "tag"]),
     ("export", &["part", "path", "paths", "scene", "size", "view"]),
-    ("ss_sync", &["objects"]),
+    ("ss_sync", &[]),
     ("ss_batch", &["request"]),
     ("ss_failures", &["cursor", "limit", "offset"]),
     ("ss_undo", &[]),
@@ -891,8 +896,15 @@ fn main() {
                 // Neither stdin nor stdout lock is held across handle_tool_call (avoids lock-order
                 // deadlock with scoped worker threads in boolean.rs), and panics are isolated.
                 let call_res = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    if name.starts_with("ss_") { handle_ss_tool_call(&mut ss_api, name, &args) }
-                    else { handle_tool_call(&mut scene, name, &args) }
+                    if name.starts_with("ss_") {
+                        handle_ss_tool_call(&mut ss_api, &mut scene, name, &args)
+                    } else {
+                        let result = handle_tool_call(&mut scene, name, &args);
+                        if !result.is_error && matches!(name, "eval" | "tx") {
+                            ss_tools::synchronize_from_scene(&mut ss_api, &scene);
+                        }
+                        result
+                    }
                 })) {
                     Ok(res) => res,
                     Err(payload) => {
@@ -952,31 +964,32 @@ mod tests {
     use super::*;
 
     #[test]
-    fn ss_batch_mcp_tools_round_trip_and_page_partial_failures() {
-        use ss_scene_api::ObjectRecord;
-        use std::collections::{BTreeMap, BTreeSet};
+    fn ss_tools_sync_live_scene_and_undo_metadata_with_scene_history() {
+        let mut scene = Scene::new();
+        eval_script(&mut scene, Dialect::Pipe, "p0=box(1,1,1)\np1=box(1,1,1)").unwrap();
+        scene.set_part_group("p0", "road").unwrap();
+        scene.set_part_group("p1", "road").unwrap();
+        let before_names = scene.part_names();
         let mut api = SceneApi::default();
-        let objects = (0..10).map(|i| ObjectRecord {
-            id: format!("part-{i}"), name: format!("Road_{i}"), group: Some("road".into()),
-            tags: BTreeSet::from(["wet".into()]), object_type: "MESH".into(),
-            properties: BTreeMap::new(), locked: i >= 8,
-        }).collect::<Vec<_>>();
-        let sync = handle_ss_tool_call(&mut api, "ss_sync", &json!({"objects":objects}));
+
+        let sync = handle_ss_tool_call(&mut api, &mut scene, "ss_sync", &json!({}));
         assert!(!sync.is_error, "{}", sync.text);
+        assert_eq!(api.objects().len(), 2);
+        assert_eq!(api.objects()["part:p0"].group.as_deref(), Some("road"));
+
         let request = json!({"operation_id":"mcp-op","dry_run":false,
-            "select":{"group":"road","tags":["wet"],"name_pattern":"Road_*","object_type":"MESH"},
-            "action":{"kind":"apply_preset","preset":"ASPHALT_WET_OLD","overrides":{}}});
-        let batch = handle_ss_tool_call(&mut api, "ss_batch", &json!({"request":request}));
+            "select":{"group":"road"},
+            "action":{"kind":"add_tag","tag":"verified"}});
+        let batch = handle_ss_tool_call(&mut api, &mut scene, "ss_batch", &json!({"request":request}));
         assert!(!batch.is_error, "{}", batch.text);
         let report: Value = serde_json::from_str(&batch.text).unwrap();
-        assert_eq!(report["succeeded"], 8);
-        assert_eq!(report["failed"], 2);
-        let cursor = report["cursor"].as_str().unwrap();
-        let page = handle_ss_tool_call(&mut api, "ss_failures", &json!({"cursor":cursor,"limit":20}));
-        let value: Value = serde_json::from_str(&page.text).unwrap();
-        assert_eq!(value["count"], 2);
-        let undo = handle_ss_tool_call(&mut api, "ss_undo", &json!({}));
+        assert_eq!(report["succeeded"], 2);
+        assert!(api.objects()["part:p0"].tags.contains("verified"));
+
+        let undo = handle_ss_tool_call(&mut api, &mut scene, "ss_undo", &json!({}));
         assert!(!undo.is_error, "{}", undo.text);
+        assert!(!api.objects()["part:p0"].tags.contains("verified"));
+        assert_eq!(scene.part_names(), before_names);
     }
 
     #[test]

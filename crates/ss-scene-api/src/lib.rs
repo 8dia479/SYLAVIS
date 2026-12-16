@@ -167,6 +167,16 @@ impl SceneApi {
         self.objects = records.into_iter().map(|o| (o.id.clone(), o)).collect();
         self.revision += 1;
     }
+    /// Refresh the index from the live Scene without creating a user-visible undo step.
+    pub fn synchronize_objects(&mut self, records: Vec<ObjectRecord>) -> bool {
+        let next = records.into_iter().map(|o| (o.id.clone(), o)).collect::<BTreeMap<_, _>>();
+        if self.objects == next {
+            return false;
+        }
+        self.objects = next;
+        self.revision += 1;
+        true
+    }
     pub fn remove(&mut self, id: &str) -> bool {
         let changed = self.objects.remove(id).is_some();
         if changed {

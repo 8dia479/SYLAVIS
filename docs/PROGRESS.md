@@ -5,7 +5,7 @@
 - **Recorded:** 2026-12-16 UTC
 - **Branch:** `arena/648d166b-sylavis`
 - **Phase:** Phase 0/1 in progress; GitHub Actions is the required Rust verification source; no completion claims
-- **Latest Actions:** [run 49790793879](https://github.com/8dia479/SYLAVIS/actions/runs/49790793879), commit `d26ddb6a8a97f6a1e5a30c3bb053564380717f91`
+- **Latest passing Actions:** [run 49791374914](https://github.com/8dia479/SYLAVIS/actions/runs/49791374914), commit `c84ba19c16d2719a64960fb51b4cf423d9be020b`
 - **Upstream base:** Sculta `bdf85539a2b458ba50e2acd92ec8a15d3bbc048b`
 
 ## Completed
@@ -26,31 +26,33 @@
 - Full-workspace formatting includes inherited Sculta drift. Dedicated formatting is kept separate from Rust build/test/Clippy and limited to SS-authored files, avoiding unrelated upstream rewrites.
 - Run 49782870177 exposed a Python inventory-reporting bug after Cargo metadata generation. It was corrected; run 49783458598 subsequently passed metadata and cargo-deny.
 - Rustfmt diffs show substantial inherited formatting drift in the MCP main file. SS handlers were moved into standalone `ss_tools.rs` so SS-authored Rust can be checked independently.
-- Run 49788887438: formatter, license audit, upstream baseline, npm, path guard, OCCT, and 993/7+MCP benchmark passed. Rust stable build/test/Clippy passed, but full workspace tests under 1.82 failed compiling `sculta-print/tests/cli_and_mcp.rs`: `usize::is_multiple_of` is unstable at the declared MSRV (two call sites). Replaced both with equivalent `% 4 != 0` checks and recorded the upstream test-only compatibility edit in the modification ledger. Run 49790216633 confirmed `cli_and_mcp.rs` test-only usage. Run 49790793879 then found the same unstable `usize::is_multiple_of` calls in the `sculta-print` library's `#[cfg(test)]` helper. Replaced those two calls with modulo checks as well; stable validation and benchmark passed in 49790793879, while 1.82 still failed on these helper calls before the latest change. The revised commit will rerun both toolchains.
+- Run 49790793879 found two additional post-MSRV `usize::is_multiple_of` calls in `sculta-print/src/lib.rs` tests; replaced them with `% 4 != 0`. Run 49791374914 then passed full Rust 1.82 and stable workspace build/test/Clippy, upstream build/default tests, formatter job, dependency audit, npm, path guard, OpenCASCADE, and 993/7 live MCP benchmark. This was the first all-green Actions run in this iteration. Live Scene sync/shared undo code has since been added and is awaiting its own required Actions verification.
 
 ## Test results
 
-- Local Rust build/tests: **not run**; `cargo` and `rustc` are not installed. Per user direction, Rust verification is now GitHub Actions-based. Previous installation attempts:  `sudo -n apt-get install -y rustup rustc cargo` failed with `E: Unable to locate package` for all three packages (the configured local apt package indexes do not contain them); `gh release view -R rust-lang/rustup` returned `release not found` (rustup-init is not published there as a GitHub release). The official Rust distribution host needed for rustup/toolchain components is outside this sandbox's configured outbound host allowlist. Phase 0 and Rust implementation validation remain blocked.
+- Local Rust build/tests: **not run** because the sandbox lacks `cargo`/`rustc`; per instruction, GitHub Actions is the verification source. Full workspace build/test/Clippy succeeded on Rust 1.82.0 and stable in run 49791374914 (before the latest live-Scene adapter changes).
 - npm test: passed. WASM Boolean policy, npm smoke/API/CLI/MCP tests, and documentation recipe checks passed.
-- Dependency audit: `cargo metadata` and `cargo deny check licenses` passed in runs 49783458598, 49784294849, and 49785668470. Full resolved package/version/license inventory is recorded in `docs/licensing/dependency-audit.md`; no incompatible Rust license was reported.
+- Dependency audit: `cargo metadata` and `cargo deny check licenses` passed in run 49791374914. Full resolved package/version/license inventory is recorded in `docs/licensing/dependency-audit.md`; no incompatible Rust license was reported.
 
 ## Incomplete / known issues
 
-- Phase 0 upstream build/default tests and latest cargo-deny audit pass in CI. Phase 0 remains open until Rust workspace validation and npm license notice verification are complete.
+- Phase 0 upstream build/default tests and resolved Cargo license audit pass in CI. npm transitive license notice verification remains open.
+- Scene identity currently uses stable part-name-derived IDs; renamed parts receive new IDs, and Sculta instances are not indexed by the current adapter.
+- `ss_sync` now reads the live Scene, successful `eval`/`tx` refresh the index, `ss_batch` synchronizes before applying, and `ss_undo` pairs metadata undo with a Sculta Scene undo boundary. This is newly implemented and not yet Actions-verified.
 - Original SYLAVIS repository contained only an Apache-2.0 LICENSE. It has been replaced by the
   upstream Sculta GPL-3.0 text according to the approved requirement; this difference is documented.
 - Scene identity is part-name based upstream; SS stable IDs and metadata overlay still need design and
   integration tests.
 - Renderer expansion-versus-replacement decision intentionally not made.
-- Rust stable full workspace build/test/Clippy pass in Actions run 49789582340. Rust 1.82 validation is still open pending compatibility-fix run. `ss_sync` still consumes a caller-supplied snapshot instead of synchronizing actual Sculta `Scene`; shared geometry+metadata undo is not implemented. Do not mark Phase 1 complete.
+- The latest successful verification is run 49791374914 on commit `c84ba19`; current working-tree changes are not yet validated. The live Scene MCP regression and shared-undo behavior must pass on a pushed revision before Phase 1 completion. Do not mark Phase 1 complete.
 
 ## Next work
 
-1. Run the independent CI formatter and confirm its auto-commit/push behavior.
-2. Fix compile, integration-test, or Clippy issues revealed by the now-unblocked Rust validation stages.
-3. Complete live Scene synchronization and shared undo with regression tests.
-4. Verify npm dependency licenses/notices, then rerun all Phase 1 checks.
+1. Run Rust formatter and Actions matrix for the live Scene sync/shared undo implementation; fix findings.
+2. Extend Scene syncing to account for instance identity and stale references if supported by Sculta's current APIs without expanding Phase 2 scope.
+3. Verify npm dependency license notices and update audit documentation.
+4. Refresh architecture, roadmap, and progress with CI evidence; rerun full Phase 1 checks.
 
 ## Last commit
 
-`b4d0f9f` — SS tests: verify undo across successive batch snapshots (2026-12-16 UTC). Current CI diagnostic fallback updates are pending.
+`c84ba19` — Sculta tests: replace post-MSRV GLB padding API (2026-12-16 UTC). Live Scene integration changes are in progress and will be checkpointed now.

@@ -71,23 +71,23 @@ language, CLI and MCP. Optional crate trees also need inclusion in follow-up tar
 Phase 1 adds the `ss-scene-api` crate as an SS metadata overlay and MCP tools `ss_sync`, `ss_batch`,
 `ss_failures`, and `ss_undo`. It defines object records, selectors, dry-run, batch actions, structured
 per-object outcomes, cursor-based failure paging, idempotency keys and undo. Selection supports
-explicit IDs, group, tags, name glob, type, property equality and exclusions. `ss_sync` currently
-accepts an object snapshot from a future Scene adapter; **automatic synchronization from live Sculta
-Scene mutations is not yet implemented**. The current API demonstrates the contract but is not yet a
-fully wired live-scene operation. This remains a Phase 1 task and must be completed and validated before the phase can be considered
-done. **Decision:** live `ss_sync` from the actual Sculta Scene is included in Phase 1 because the
-Scene/Object contract is not useful if callers must separately hand-maintain an unrelated object list.
-The adapter must synchronize names/groups/instances and retain stable ID mappings with stale-reference
-checks. Shared undo is also included in Phase 1: batch metadata changes and any Scene-visible
-properties must roll back together, otherwise MCP `undo` can leave the model and SS index divergent.
-This is not a Phase 2 feature; both are Phase 1 exit criteria.
+explicit IDs, group, tags, name glob, type, property equality and exclusions. `ss_sync` now reads the
+live Sculta `Scene` part names and groups; successful `eval` and `tx` operations refresh the overlay,
+and `ss_batch` synchronizes before selection. Existing metadata (tags, properties, lock state) and IDs
+are retained for matching part names; newly observed parts get deterministic `part:<name>` IDs. The
+current adapter indexes named parts; Sculta instances and rename identity migration remain limitations.
+**Decision:** live synchronization from the actual Scene is included in Phase 1 because callers should
+not maintain an unrelated object list. Shared undo is also included in Phase 1: `ss_batch` pushes a
+matching Sculta Scene history boundary and `ss_undo` atomically undoes both that boundary and the SS
+metadata snapshot. SS batch actions currently mutate only the metadata overlay, not mesh geometry.
+This is not a Phase 2 feature; live sync and shared undo must pass MCP integration tests before Phase 1
+can be considered done.
 
 The current report returns operation ID, matched/succeeded/failed counts, a bounded sample of IDs,
 up to 25 actionable failures, a cursor and revision. Undo is currently stack-based, not token-addressed.
 A follow-up must define stale revisions and explicit retry provenance; the API currently permits a
 caller to construct an explicit-ID selector rather than cryptographically binding retries to a prior
-failure report. Dry-run is non-mutating. Tests are authored for 1,000 targets with partial failure,
-failed-only retry, undo and duplicate idempotency, but remain unexecuted until Rust is available.
+failure report. Dry-run is non-mutating. The 1,000-target partial-failure, failed-only retry, undo, duplicate-idempotency and live-Scene MCP tests are validated through GitHub Actions; see `docs/PROGRESS.md` for the latest run.
 
 ## Out of scope
 

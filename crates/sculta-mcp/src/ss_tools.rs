@@ -1,30 +1,29 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! MCP adapters for SYLAVIS metadata-only batch operations.
+//! MCP adapters for SYLAVIS metadata-only batch operations over the live Sculta Scene.
 
+use sculta_core::Scene;
 use serde_json::{json, Value};
 use ss_scene_api::{BatchRequest, ObjectRecord, SceneApi};
+use std::collections::{BTreeMap, BTreeSet};
 
-pub fn handle(api: &mut SceneApi, name: &str, args: &Value) -> Result<String, String> {
+pub fn handle(
+    api: &mut SceneApi,
+    scene: &mut Scene,
+    name: &str,
+    args: &Value,
+) -> Result<String, String> {
     if !args.is_object() {
         return Err("ERR: tool arguments must be an object".into());
     }
     validate_arguments(name, args)?;
+    if name == "ss_batch" {
+        synchronize_from_scene(api, scene);
+    }
     match name {
         "ss_sync" => {
-            let raw = args
-                .get("objects")
-                .and_then(Value::as_array)
-                .ok_or("ERR: objects must be an array")?;
-            let objects = raw
-                .iter()
-                .cloned()
-                .map(serde_json::from_value::<ObjectRecord>)
-                .collect::<Result<Vec<_>, _>>()
-                .map_err(|e| format!("ERR: invalid object record: {e}"))?;
-            let count = objects.len();
-            api.replace_objects(objects);
+            let (count, changed) = synchronize_from_scene(api, scene);
             Ok(format!(
-                "OK synced objects={count} revision={}",
+                "OK synced live Scene parts={count} changed={changed} revision={}",
                 api.revision()
             ))
         }
@@ -36,6 +35,11 @@ pub fn handle(api: &mut SceneApi, name: &str, args: &Value) -> Result<String, St
             let request: BatchRequest = serde_json::from_value(value)
                 .map_err(|e| format!("ERR: invalid batch request: {e}"))?;
             let report = api.apply(request);
+            if report.succeeded > 0 && !report.replayed {
+                // Create a matching Sculta history boundary so ss_undo rolls Scene and index back
+                // together. Batch actions currently edit SS metadata, not mesh geometry.
+                scene.push_undo();
+            }
             serde_json::to_string(&report).map_err(|e| format!("ERR: encode report: {e}"))
         }
         "ss_failures" => {
@@ -59,22 +63,62 @@ pub fn handle(api: &mut SceneApi, name: &str, args: &Value) -> Result<String, St
             .map_err(|e| format!("ERR: encode failures: {e}"))
         }
         "ss_undo" => {
-            if api.undo() {
-                Ok(format!("OK undone revision={}", api.revision()))
-            } else {
-                Err("ERR: nothing to undo".into())
+            let scene_before = scene.clone();
+            let api_before = api.clone();
+            if !api.undo() {
+                return Err("ERR: nothing to undo".into());
             }
+            if let Err(error) = scene.undo() {
+                *scene = scene_before;
+                *api = api_before;
+                return Err(format!("ERR: shared Scene undo unavailable: {error}"));
+            }
+            Ok(format!(
+                "OK shared undo scene_revision={} metadata_revision={}",
+                scene.revision(),
+                api.revision()
+            ))
         }
         _ => Err(format!("ERR: unknown SS tool '{name}'")),
     }
 }
 
+
+pub fn synchronize_from_scene(api: &mut SceneApi, scene: &Scene) -> (usize, bool) {
+    let records = scene
+        .part_names()
+        .into_iter()
+        .map(|part_name| {
+            let existing = api.objects().values().find(|record| record.name == part_name);
+            ObjectRecord {
+                id: existing
+                    .map(|record| record.id.clone())
+                    .unwrap_or_else(|| format!("part:{part_name}")),
+                name: part_name.clone(),
+                group: scene.part_group(&part_name).map(str::to_owned),
+                tags: existing
+                    .map(|record| record.tags.clone())
+                    .unwrap_or_else(BTreeSet::new),
+                object_type: existing
+                    .map(|record| record.object_type.clone())
+                    .unwrap_or_else(|| "MESH".into()),
+                properties: existing
+                    .map(|record| record.properties.clone())
+                    .unwrap_or_else(BTreeMap::new),
+                locked: existing.is_some_and(|record| record.locked),
+            }
+        })
+        .collect::<Vec<_>>();
+    let count = records.len();
+    let changed = api.synchronize_objects(records);
+    (count, changed)
+}
+
 fn validate_arguments(name: &str, args: &Value) -> Result<(), String> {
     let allowed: &[&str] = match name {
-        "ss_sync" => &["objects"],
+        "ss_sync" | "ss_undo" => &[],
         "ss_batch" => &["request"],
         "ss_failures" => &["cursor", "limit", "offset"],
-        "ss_undo" => &[],
         _ => return Err(format!("ERR: unknown SS tool '{name}'")),
     };
     if let Some(unknown) = args

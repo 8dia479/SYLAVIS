@@ -12,13 +12,13 @@ Phase 2 or later without additional approval.
 - [x] Retrieve upstream source and inspect workspace/crates, core Scene, MCP, and test layout.
 - [x] Record Sculta fork/license configuration and create attribution/audit docs.
 - [x] Inspect source for animation, rigging, GUI and real-time renderer evidence.
-- [ ] Reproduce upstream `cargo build --locked` and `cargo test --workspace --locked`.
-- [ ] Complete automated transitive dependency license audit.
-- [ ] Validate source/API and audit documents against successful Rust build and tests.
+- [x] Reproduce pinned upstream `cargo build --locked` and default `cargo test --locked` in Actions run 49791374914.
+- [x] Complete automated transitive dependency license audit and record resolved inventory (Actions run 49791374914).
+- [x] Validate source/API and audit documents against successful Rust build and tests; Rust 1.82 and stable matrix passed in Actions run 49791374914.
 
 **Exit criteria:** reproducible build and tests; complete dependency license report; code-based report
-and source provenance; documented blocked items must be resolved or explicitly reported. Current
-blocker: this environment has Node/npm but no `cargo` or `rustc`; do not claim build/test success.
+and source provenance. Current checks pass in GitHub Actions; the final Phase 1 patch still requires
+its own full Actions run before completion is reported.
 
 ## Phase 1 — Scene API / MCP batch foundation
 
