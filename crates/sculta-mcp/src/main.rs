@@ -953,6 +953,7 @@ mod tests {
 
     #[test]
     fn ss_batch_mcp_tools_round_trip_and_page_partial_failures() {
+        use ss_scene_api::ObjectRecord;
         use std::collections::{BTreeMap, BTreeSet};
         let mut api = SceneApi::default();
         let objects = (0..10).map(|i| ObjectRecord {
