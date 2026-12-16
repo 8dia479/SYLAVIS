@@ -9,7 +9,7 @@ pub struct BodyState {
     pub position: [f32; 3],
     pub velocity: [f32; 3],
 }
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize)]
 pub struct PhysicsStats {
     pub steps: u64,
     pub body_count: usize,
