@@ -9,34 +9,62 @@ use std::collections::{BTreeMap, BTreeSet};
 pub struct ObjectRecord {
     pub id: String,
     pub name: String,
-    #[serde(default)] pub group: Option<String>,
-    #[serde(default)] pub tags: BTreeSet<String>,
-    #[serde(default = "default_type")] pub object_type: String,
-    #[serde(default)] pub properties: BTreeMap<String, Value>,
-    #[serde(default)] pub locked: bool,
+    #[serde(default)]
+    pub group: Option<String>,
+    #[serde(default)]
+    pub tags: BTreeSet<String>,
+    #[serde(default = "default_type")]
+    pub object_type: String,
+    #[serde(default)]
+    pub properties: BTreeMap<String, Value>,
+    #[serde(default)]
+    pub locked: bool,
 }
-fn default_type() -> String { "MESH".into() }
+fn default_type() -> String {
+    "MESH".into()
+}
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Selector {
-    #[serde(default)] pub ids: Vec<String>,
-    #[serde(default)] pub group: Option<String>,
-    #[serde(default)] pub tags: Vec<String>,
-    #[serde(default)] pub name_pattern: Option<String>,
-    #[serde(default)] pub object_type: Option<String>,
-    #[serde(default)] pub property_equals: BTreeMap<String, Value>,
-    #[serde(default)] pub exclude_ids: Vec<String>,
-    #[serde(default)] pub exclude_tags: Vec<String>,
+    #[serde(default)]
+    pub ids: Vec<String>,
+    #[serde(default)]
+    pub group: Option<String>,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    #[serde(default)]
+    pub name_pattern: Option<String>,
+    #[serde(default)]
+    pub object_type: Option<String>,
+    #[serde(default)]
+    pub property_equals: BTreeMap<String, Value>,
+    #[serde(default)]
+    pub exclude_ids: Vec<String>,
+    #[serde(default)]
+    pub exclude_tags: Vec<String>,
 }
 impl Selector {
     fn matches(&self, o: &ObjectRecord) -> bool {
         let positive = (!self.ids.is_empty() && self.ids.iter().any(|id| id == &o.id))
-            || (self.group.as_ref().is_some_and(|g| o.group.as_ref() == Some(g))
+            || (self
+                .group
+                .as_ref()
+                .is_some_and(|g| o.group.as_ref() == Some(g))
                 && self.tags.iter().all(|t| o.tags.contains(t))
-                && self.name_pattern.as_ref().is_none_or(|p| wildcard(p, &o.name))
-                && self.object_type.as_ref().is_none_or(|t| t == &o.object_type)
-                && self.property_equals.iter().all(|(k,v)| o.properties.get(k) == Some(v)));
-        positive && !self.exclude_ids.contains(&o.id)
+                && self
+                    .name_pattern
+                    .as_ref()
+                    .is_none_or(|p| wildcard(p, &o.name))
+                && self
+                    .object_type
+                    .as_ref()
+                    .is_none_or(|t| t == &o.object_type)
+                && self
+                    .property_equals
+                    .iter()
+                    .all(|(k, v)| o.properties.get(k) == Some(v)));
+        positive
+            && !self.exclude_ids.contains(&o.id)
             && !self.exclude_tags.iter().any(|t| o.tags.contains(t))
     }
 }
@@ -45,28 +73,52 @@ fn wildcard(pattern: &str, value: &str) -> bool {
     let (mut p, mut v, mut star, mut retry) = (0usize, 0usize, None, 0usize);
     let (pb, vb) = (pattern.as_bytes(), value.as_bytes());
     while v < vb.len() {
-        if p < pb.len() && (pb[p] == b'?' || pb[p] == vb[v]) { p += 1; v += 1; }
-        else if p < pb.len() && pb[p] == b'*' { star = Some(p); p += 1; retry = v; }
-        else if let Some(s) = star { retry += 1; v = retry; p = s + 1; }
-        else { return false; }
+        if p < pb.len() && (pb[p] == b'?' || pb[p] == vb[v]) {
+            p += 1;
+            v += 1;
+        } else if p < pb.len() && pb[p] == b'*' {
+            star = Some(p);
+            p += 1;
+            retry = v;
+        } else if let Some(s) = star {
+            retry += 1;
+            v = retry;
+            p = s + 1;
+        } else {
+            return false;
+        }
     }
-    while p < pb.len() && pb[p] == b'*' { p += 1; }
+    while p < pb.len() && pb[p] == b'*' {
+        p += 1;
+    }
     p == pb.len()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum BatchAction {
-    SetProperty { key: String, value: Value },
-    ApplyPreset { preset: String, #[serde(default)] overrides: BTreeMap<String, Value> },
-    AddTag { tag: String },
+    SetProperty {
+        key: String,
+        value: Value,
+    },
+    ApplyPreset {
+        preset: String,
+        #[serde(default)]
+        overrides: BTreeMap<String, Value>,
+    },
+    AddTag {
+        tag: String,
+    },
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BatchRequest {
     pub operation_id: String,
-    #[serde(default)] pub idempotency_key: Option<String>,
-    #[serde(default)] pub retry_of: Option<String>,
-    #[serde(default)] pub dry_run: bool,
+    #[serde(default)]
+    pub idempotency_key: Option<String>,
+    #[serde(default)]
+    pub retry_of: Option<String>,
+    #[serde(default)]
+    pub dry_run: bool,
     pub select: Selector,
     pub action: BatchAction,
 }
@@ -100,26 +152,73 @@ pub struct SceneApi {
     failure_pages: BTreeMap<String, Vec<Failure>>,
 }
 impl SceneApi {
-    pub fn revision(&self) -> u64 { self.revision }
-    pub fn objects(&self) -> &BTreeMap<String, ObjectRecord> { &self.objects }
-    pub fn upsert(&mut self, record: ObjectRecord) { self.objects.insert(record.id.clone(), record); self.revision += 1; }
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+    pub fn objects(&self) -> &BTreeMap<String, ObjectRecord> {
+        &self.objects
+    }
+    pub fn upsert(&mut self, record: ObjectRecord) {
+        self.objects.insert(record.id.clone(), record);
+        self.revision += 1;
+    }
     pub fn replace_objects(&mut self, records: Vec<ObjectRecord>) {
         self.undo.push(self.objects.clone());
         self.objects = records.into_iter().map(|o| (o.id.clone(), o)).collect();
         self.revision += 1;
     }
-    pub fn remove(&mut self, id: &str) -> bool { let changed = self.objects.remove(id).is_some(); if changed { self.revision += 1; } changed }
+    pub fn remove(&mut self, id: &str) -> bool {
+        let changed = self.objects.remove(id).is_some();
+        if changed {
+            self.revision += 1;
+        }
+        changed
+    }
     pub fn select(&self, selector: &Selector) -> Vec<String> {
-        self.objects.values().filter(|o| selector.matches(o)).map(|o| o.id.clone()).collect()
+        self.objects
+            .values()
+            .filter(|o| selector.matches(o))
+            .map(|o| o.id.clone())
+            .collect()
     }
     pub fn apply(&mut self, req: BatchRequest) -> BatchReport {
-        let key = req.idempotency_key.as_deref().unwrap_or(&req.operation_id).to_owned();
-        if let Some(old) = self.results.get(&key) { let mut r = old.clone(); r.replayed = true; return r; }
+        let key = req
+            .idempotency_key
+            .as_deref()
+            .unwrap_or(&req.operation_id)
+            .to_owned();
+        if let Some(old) = self.results.get(&key) {
+            let mut r = old.clone();
+            r.replayed = true;
+            return r;
+        }
         let ids = self.select(&req.select);
-        if req.dry_run { return BatchReport { operation_id:req.operation_id, matched:ids.len(), succeeded:0, failed:0, dry_run:true, object_ids:ids.iter().take(25).cloned().collect(), failures:vec![], cursor:None, revision:self.revision, replayed:false }; }
+        if req.dry_run {
+            return BatchReport {
+                operation_id: req.operation_id,
+                matched: ids.len(),
+                succeeded: 0,
+                failed: 0,
+                dry_run: true,
+                object_ids: ids.iter().take(25).cloned().collect(),
+                failures: vec![],
+                cursor: None,
+                revision: self.revision,
+                replayed: false,
+            };
+        }
         let retry_targets = req.retry_of.as_ref().map(|source| {
-            self.results.iter().find(|(_, report)| &report.operation_id == source)
-                .map(|(source_key, _)| self.failure_pages.get(source_key).into_iter().flatten().map(|f| f.object_id.clone()).collect::<BTreeSet<_>>())
+            self.results
+                .iter()
+                .find(|(_, report)| &report.operation_id == source)
+                .map(|(source_key, _)| {
+                    self.failure_pages
+                        .get(source_key)
+                        .into_iter()
+                        .flatten()
+                        .map(|f| f.object_id.clone())
+                        .collect::<BTreeSet<_>>()
+                })
         });
         let before = self.objects.clone();
         let mut successes = 0usize;
@@ -127,35 +226,92 @@ impl SceneApi {
         for id in &ids {
             if let Some(allowed) = &retry_targets {
                 if !allowed.as_ref().is_some_and(|set| set.contains(id)) {
-                    let code = if allowed.is_none() { "RETRY_SOURCE_UNKNOWN" } else { "RETRY_TARGET_NOT_FAILED" };
-                    failures.push(failure(id,code,false,"SELECT_ONLY_PRIOR_FAILURES"));
+                    let code = if allowed.is_none() {
+                        "RETRY_SOURCE_UNKNOWN"
+                    } else {
+                        "RETRY_TARGET_NOT_FAILED"
+                    };
+                    failures.push(failure(id, code, false, "SELECT_ONLY_PRIOR_FAILURES"));
                     continue;
                 }
             }
-            let Some(o) = self.objects.get_mut(id) else { failures.push(failure(id,"OBJECT_NOT_FOUND",false,"REFRESH_SELECTION")); continue; };
-            if o.locked { failures.push(failure(id,"OBJECT_LOCKED",false,"UNLOCK_OR_EXCLUDE")); continue; }
+            let Some(o) = self.objects.get_mut(id) else {
+                failures.push(failure(id, "OBJECT_NOT_FOUND", false, "REFRESH_SELECTION"));
+                continue;
+            };
+            if o.locked {
+                failures.push(failure(id, "OBJECT_LOCKED", false, "UNLOCK_OR_EXCLUDE"));
+                continue;
+            }
             match &req.action {
-                BatchAction::SetProperty { key, value } if !key.trim().is_empty() => { o.properties.insert(key.clone(), value.clone()); successes += 1; }
-                BatchAction::ApplyPreset { preset, overrides } if !preset.trim().is_empty() => {
-                    o.properties.insert("material_preset".into(), Value::String(preset.clone()));
-                    o.properties.insert("material_overrides".into(), Value::Object(overrides.clone().into_iter().collect())); successes += 1;
+                BatchAction::SetProperty { key, value } if !key.trim().is_empty() => {
+                    o.properties.insert(key.clone(), value.clone());
+                    successes += 1;
                 }
-                BatchAction::AddTag { tag } if !tag.trim().is_empty() => { o.tags.insert(tag.clone()); successes += 1; }
-                _ => failures.push(failure(id,"INVALID_ACTION",false,"FIX_ACTION")),
+                BatchAction::ApplyPreset { preset, overrides } if !preset.trim().is_empty() => {
+                    o.properties
+                        .insert("material_preset".into(), Value::String(preset.clone()));
+                    o.properties.insert(
+                        "material_overrides".into(),
+                        Value::Object(overrides.clone().into_iter().collect()),
+                    );
+                    successes += 1;
+                }
+                BatchAction::AddTag { tag } if !tag.trim().is_empty() => {
+                    o.tags.insert(tag.clone());
+                    successes += 1;
+                }
+                _ => failures.push(failure(id, "INVALID_ACTION", false, "FIX_ACTION")),
             }
         }
-        if successes > 0 { self.undo.push(before); self.revision += 1; }
+        if successes > 0 {
+            self.undo.push(before);
+            self.revision += 1;
+        }
         let cursor = (!failures.is_empty()).then(|| key.clone());
-        let report = BatchReport { operation_id:req.operation_id, matched:ids.len(), succeeded:successes, failed:failures.len(), dry_run:false, object_ids:ids.iter().take(25).cloned().collect(), failures:failures.iter().take(25).cloned().collect(), cursor, revision:self.revision, replayed:false };
+        let report = BatchReport {
+            operation_id: req.operation_id,
+            matched: ids.len(),
+            succeeded: successes,
+            failed: failures.len(),
+            dry_run: false,
+            object_ids: ids.iter().take(25).cloned().collect(),
+            failures: failures.iter().take(25).cloned().collect(),
+            cursor,
+            revision: self.revision,
+            replayed: false,
+        };
         self.failure_pages.insert(key.clone(), failures);
         self.results.insert(key, report.clone());
         report
     }
     pub fn failure_page(&self, cursor: &str, offset: usize, limit: usize) -> Vec<Failure> {
-        self.failure_pages.get(cursor).map(|v| v.iter().skip(offset).take(limit.min(100)).cloned().collect()).unwrap_or_default()
+        self.failure_pages
+            .get(cursor)
+            .map(|v| {
+                v.iter()
+                    .skip(offset)
+                    .take(limit.min(100))
+                    .cloned()
+                    .collect()
+            })
+            .unwrap_or_default()
     }
-    pub fn undo(&mut self) -> bool { if let Some(snapshot)=self.undo.pop() { self.objects=snapshot; self.revision += 1; true } else { false } }
+    pub fn undo(&mut self) -> bool {
+        if let Some(snapshot) = self.undo.pop() {
+            self.objects = snapshot;
+            self.revision += 1;
+            true
+        } else {
+            false
+        }
+    }
 }
 fn failure(id: &str, code: &str, retryable: bool, suggested: &str) -> Failure {
-    Failure { object_id:id.into(), code:code.into(), retryable, suggested_action:suggested.into() }
+    Failure {
+        object_id: id.into(),
+        code: code.into(),
+        retryable,
+        suggested_action: suggested.into(),
+    }
 }
