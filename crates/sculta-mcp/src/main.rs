@@ -156,8 +156,8 @@ fn tools_schema() -> Value {
         },
         {
             "name": "ss_sync",
-            "description": "Synchronize the SS object index from the current live Sculta Scene.",
-            "inputSchema": {"type":"object","properties":{}}
+            "description": "Synchronize the SS object index from the current live Sculta Scene; optionally overlay locked object IDs.",
+            "inputSchema": {"type":"object","properties":{"locked_ids":{"type":"array","items":{"type":"string"}}}}
         },
         {
             "name": "ss_batch",
@@ -514,7 +514,7 @@ const TOOL_ARGUMENTS: &[(&str, &[&str])] = &[
     ("inspect", &["lint", "part", "topic"]),
     ("tx", &["action", "tag"]),
     ("export", &["part", "path", "paths", "scene", "size", "view"]),
-    ("ss_sync", &[]),
+    ("ss_sync", &["locked_ids"]),
     ("ss_batch", &["request"]),
     ("ss_failures", &["cursor", "limit", "offset"]),
     ("ss_undo", &[]),

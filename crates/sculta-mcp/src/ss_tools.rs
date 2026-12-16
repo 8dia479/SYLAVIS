@@ -21,7 +21,22 @@ pub fn handle(
     }
     match name {
         "ss_sync" => {
-            let (count, changed) = synchronize_from_scene(api, scene);
+            let locked_ids = args
+                .get("locked_ids")
+                .map(|value| {
+                    value
+                        .as_array()
+                        .ok_or("ERR: locked_ids must be an array of object IDs")?
+                        .iter()
+                        .map(|item| {
+                            item.as_str()
+                                .map(str::to_owned)
+                                .ok_or("ERR: locked_ids entries must be strings")
+                        })
+                        .collect::<Result<BTreeSet<_>, _>>()
+                })
+                .transpose()?;
+            let (count, changed) = synchronize_from_scene_with_locks(api, scene, locked_ids.as_ref());
             Ok(format!(
                 "OK synced live Scene parts={count} changed={changed} revision={}",
                 api.revision()
@@ -84,6 +99,14 @@ pub fn handle(
 }
 
 pub fn synchronize_from_scene(api: &mut SceneApi, scene: &Scene) -> (usize, bool) {
+    synchronize_from_scene_with_locks(api, scene, None)
+}
+
+fn synchronize_from_scene_with_locks(
+    api: &mut SceneApi,
+    scene: &Scene,
+    locked_ids: Option<&BTreeSet<String>>,
+) -> (usize, bool) {
     let records = scene
         .part_names()
         .into_iter()
@@ -107,7 +130,10 @@ pub fn synchronize_from_scene(api: &mut SceneApi, scene: &Scene) -> (usize, bool
                 properties: existing
                     .map(|record| record.properties.clone())
                     .unwrap_or_else(BTreeMap::new),
-                locked: existing.is_some_and(|record| record.locked),
+                locked: locked_ids.map_or_else(
+                    || existing.is_some_and(|record| record.locked),
+                    |ids| ids.contains(&existing.map_or_else(|| format!("part:{part_name}"), |r| r.id.clone())),
+                ),
             }
         })
         .collect::<Vec<_>>();
@@ -118,7 +144,8 @@ pub fn synchronize_from_scene(api: &mut SceneApi, scene: &Scene) -> (usize, bool
 
 fn validate_arguments(name: &str, args: &Value) -> Result<(), String> {
     let allowed: &[&str] = match name {
-        "ss_sync" | "ss_undo" => &[],
+        "ss_sync" => &["locked_ids"],
+        "ss_undo" => &[],
         "ss_batch" => &["request"],
         "ss_failures" => &["cursor", "limit", "offset"],
         _ => return Err(format!("ERR: unknown SS tool '{name}'")),

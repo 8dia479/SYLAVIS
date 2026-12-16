@@ -43,14 +43,15 @@ async function callTool(name, arguments_) {
 }
 try {
   const objects = Array.from({ length: 1000 }, (_, i) => ({
-    id: `bench-${String(i).padStart(4, '0')}`,
+    id: `part:Road_${String(i).padStart(4, '0')}`,
     name: `Road_${String(i).padStart(4, '0')}`,
-    group: 'roads', tags: ['road', 'needs_material'], object_type: 'MESH', properties: {}, locked: i >= 993,
   }));
-  await callTool('ss_sync', { objects });
+  const sceneScript = objects.map(object => `${object.name}=box(1,1,1)`).join('\n');
+  await callTool('eval', { code: sceneScript });
+  await callTool('ss_sync', { locked_ids: objects.slice(993).map(object => object.id) });
   const first = JSON.parse(await callTool('ss_batch', { request: {
     operation_id: 'ci-bench-initial', idempotency_key: 'ci-bench-initial', dry_run: false,
-    select: { group: 'roads', tags: ['needs_material'], name_pattern: 'Road_*', object_type: 'MESH' },
+    select: { ids: objects.map(object => object.id) },
     action: { kind: 'apply_preset', preset: 'ASPHALT_WET_OLD', overrides: { roughness: 0.68 } },
   } }));
   if (first.matched !== 1000 || first.succeeded !== 993 || first.failed !== 7 || !first.cursor) {
@@ -59,9 +60,7 @@ try {
   const page = JSON.parse(await callTool('ss_failures', { cursor: first.cursor, offset: 0, limit: 100 }));
   if (page.count !== 7) throw new Error(`Expected 7 failure records, got ${page.count}`);
   const failedIds = page.failures.map(f => f.object_id);
-  const byId = new Map(objects.map(o => [o.id, o]));
-  for (const id of failedIds) byId.get(id).locked = false;
-  await callTool('ss_sync', { objects });
+  await callTool('ss_sync', { locked_ids: [] });
   const retry = JSON.parse(await callTool('ss_batch', { request: {
     operation_id: 'ci-bench-retry', idempotency_key: 'ci-bench-retry', retry_of: first.operation_id, dry_run: false,
     select: { ids: failedIds },

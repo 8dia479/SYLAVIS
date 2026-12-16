@@ -74,8 +74,10 @@ per-object outcomes, cursor-based failure paging, idempotency keys and undo. Sel
 explicit IDs, group, tags, name glob, type, property equality and exclusions. `ss_sync` now reads the
 live Sculta `Scene` part names and groups; successful `eval` and `tx` operations refresh the overlay,
 and `ss_batch` synchronizes before selection. Existing metadata (tags, properties, lock state) and IDs
-are retained for matching part names; newly observed parts get deterministic `part:<name>` IDs. The
-current adapter indexes named parts; Sculta instances and rename identity migration remain limitations.
+are retained for matching part names; newly observed parts get deterministic `part:<name>` IDs. Since
+Sculta `Scene` has no native per-part lock flag, callers may overlay `locked_ids` on `ss_sync`; omitted
+lock metadata is retained on sync. The current adapter indexes named parts; Sculta instances and rename
+identity migration remain limitations.
 **Decision:** live synchronization from the actual Scene is included in Phase 1 because callers should
 not maintain an unrelated object list. Shared undo is also included in Phase 1: `ss_batch` pushes a
 matching Sculta Scene history boundary and `ss_undo` atomically undoes both that boundary and the SS

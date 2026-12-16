@@ -5,7 +5,7 @@
 - **Recorded:** 2026-12-16 UTC
 - **Branch:** `arena/648d166b-sylavis`
 - **Phase:** Phase 0/1 in progress; GitHub Actions is the required Rust verification source; no completion claims
-- **Latest passing Actions:** [run 49791374914](https://github.com/8dia479/SYLAVIS/actions/runs/49791374914), commit `c84ba19c16d2719a64960fb51b4cf423d9be020b`
+- **Latest Actions:** [run 49792493776](https://github.com/8dia479/SYLAVIS/actions/runs/49792493776), commit `eadc43ea80b070b4916acc5c0d0ddf26cfb4ebad`
 - **Upstream base:** Sculta `bdf85539a2b458ba50e2acd92ec8a15d3bbc048b`
 
 ## Completed
@@ -26,7 +26,7 @@
 - Full-workspace formatting includes inherited Sculta drift. Dedicated formatting is kept separate from Rust build/test/Clippy and limited to SS-authored files, avoiding unrelated upstream rewrites.
 - Run 49782870177 exposed a Python inventory-reporting bug after Cargo metadata generation. It was corrected; run 49783458598 subsequently passed metadata and cargo-deny.
 - Rustfmt diffs show substantial inherited formatting drift in the MCP main file. SS handlers were moved into standalone `ss_tools.rs` so SS-authored Rust can be checked independently.
-- Run 49790793879 found two additional post-MSRV `usize::is_multiple_of` calls in `sculta-print/src/lib.rs` tests; replaced them with `% 4 != 0`. Run 49791374914 then passed full Rust 1.82 and stable workspace build/test/Clippy, upstream build/default tests, formatter job, dependency audit, npm, path guard, OpenCASCADE, and 993/7 live MCP benchmark. This was the first all-green Actions run in this iteration. Live Scene sync/shared undo code has since been added and is awaiting its own required Actions verification.
+- Run 49790793879 found two additional post-MSRV `usize::is_multiple_of` calls in `sculta-print/src/lib.rs` tests; replaced them with `% 4 != 0`. Run 49791374914 then passed full Rust 1.82 and stable workspace build/test/Clippy, upstream build/default tests, formatter job, dependency audit, npm, path guard, OpenCASCADE, and 993/7 live MCP benchmark. This was the first all-green Actions run in this iteration. Live Scene sync/shared undo code was added in commit `eadc43e`; Rust stable and 1.82 build/test/Clippy, npm, upstream, audit, format, OCCT, and 993/7 unit test passed there. The stdio benchmark failed because it still called the former synthetic-object `ss_sync` signature. Updated it to create 1,000 real Scene parts via MCP eval, use the new `locked_ids` overlay, and retry the failed IDs. This updated live MCP workflow and its response budget need a passing Actions run.
 
 ## Test results
 
