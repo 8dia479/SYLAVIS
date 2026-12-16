@@ -1158,11 +1158,11 @@ fn test_tier5_adversarial_remediation_regressions() {
 
     fn build_glb(json_str: &str, bin: &[u8]) -> Vec<u8> {
         let mut json_bytes = json_str.as_bytes().to_vec();
-        while !json_bytes.len().is_multiple_of(4) {
+        while json_bytes.len() % 4 != 0 {
             json_bytes.push(b' ');
         }
         let mut bin_bytes = bin.to_vec();
-        while !bin_bytes.len().is_multiple_of(4) {
+        while bin_bytes.len() % 4 != 0 {
             bin_bytes.push(0);
         }
         let total_len = 12 + 8 + json_bytes.len() + 8 + bin_bytes.len();

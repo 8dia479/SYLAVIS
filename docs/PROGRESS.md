@@ -5,7 +5,7 @@
 - **Recorded:** 2026-12-16 UTC
 - **Branch:** `arena/648d166b-sylavis`
 - **Phase:** Phase 0/1 in progress; GitHub Actions is the required Rust verification source; no completion claims
-- **Latest Actions:** [run 49789582340](https://github.com/8dia479/SYLAVIS/actions/runs/49789582340), commit `5ff9929c35c50f805018f6ff662463b4ff921496`
+- **Latest Actions:** [run 49790216633](https://github.com/8dia479/SYLAVIS/actions/runs/49790216633), commit `054c5e346ed71fc032aa088292999f39422de6fb`
 - **Upstream base:** Sculta `bdf85539a2b458ba50e2acd92ec8a15d3bbc048b`
 
 ## Completed
@@ -26,7 +26,7 @@
 - Full-workspace formatting includes inherited Sculta drift. Dedicated formatting is kept separate from Rust build/test/Clippy and limited to SS-authored files, avoiding unrelated upstream rewrites.
 - Run 49782870177 exposed a Python inventory-reporting bug after Cargo metadata generation. It was corrected; run 49783458598 subsequently passed metadata and cargo-deny.
 - Rustfmt diffs show substantial inherited formatting drift in the MCP main file. SS handlers were moved into standalone `ss_tools.rs` so SS-authored Rust can be checked independently.
-- Run 49788887438: formatter, license audit, upstream baseline, npm, path guard, OCCT, and 993/7+MCP benchmark passed. Rust stable build/test/Clippy all passed; the 1.82 full-workspace test failed. Run 49789582340 confirms stable build/test/Clippy and benchmark remain green. Rust 1.82 fails while compiling `sculta-print` integration test `cli_and_mcp` with two earlier compiler errors; diagnostic annotations captured only Cargo's final summary, not the compiler error details. The next workflow revision broadens compiler error matching to expose those details.
+- Run 49788887438: formatter, license audit, upstream baseline, npm, path guard, OCCT, and 993/7+MCP benchmark passed. Rust stable build/test/Clippy passed, but full workspace tests under 1.82 failed compiling `sculta-print/tests/cli_and_mcp.rs`: `usize::is_multiple_of` is unstable at the declared MSRV (two call sites). Replaced both with equivalent `% 4 != 0` checks and recorded the upstream test-only compatibility edit in the modification ledger. Run 49790216633 confirmed the same Rust 1.82 compiler failure while stable tests and benchmark passed; this compatibility fix awaits its validation run.
 
 ## Test results
 
@@ -42,7 +42,7 @@
 - Scene identity is part-name based upstream; SS stable IDs and metadata overlay still need design and
   integration tests.
 - Renderer expansion-versus-replacement decision intentionally not made.
-- Phase 1 has an initial `ss-scene-api` crate and MCP adapter tools in the working tree; Rust compilation and tests are unverified because the toolchain is absent. Do not mark any Phase 1 task complete yet.
+- Rust stable full workspace build/test/Clippy pass in Actions run 49789582340. Rust 1.82 validation is still open pending compatibility-fix run. `ss_sync` still consumes a caller-supplied snapshot instead of synchronizing actual Sculta `Scene`; shared geometry+metadata undo is not implemented. Do not mark Phase 1 complete.
 
 ## Next work
 

@@ -10,10 +10,8 @@
 | `docs/licensing/*` | New license configuration and audit records | SYLAVIS-authored files |
 | `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`, `docs/PROGRESS.md` | New SYLAVIS documentation | SYLAVIS-authored files |
 | `Cargo.toml`, `Cargo.lock`, `crates/sculta-mcp/Cargo.toml`, `crates/sculta-mcp/src/main.rs`, `crates/sculta-mcp/src/ss_tools.rs` | Add `ss-scene-api` workspace crate and SS MCP tool adapters | Phase 1 implementation in progress; Rust validation is GitHub Actions-based |
+| `crates/sculta-print/tests/cli_and_mcp.rs` | Replace post-1.82 `usize::is_multiple_of(4)` calls with equivalent modulo checks | Restore declared Rust 1.82 test compatibility; rerun full matrix in Actions |
 | `.github/workflows/ci.yml` | Replace upstream-only CI with SYLAVIS validation, MSRV/stable matrix, upstream baseline, license audit, benchmark, npm tests, and retained regression jobs | Awaiting first GitHub Actions run |
 | `deny.toml`, `bench/ss_mcp_workflow_bench.mjs`, `bench/ss_batch_metrics.md` | Add GPL-compatible dependency policy and actual stdio MCP budget benchmark | Syntax-check/npm tests pass; Rust-backed benchmark not yet run |
 
-No upstream Rust implementation file has yet been modified. The original repository had only one
-tracked file (`LICENSE`, Apache-2.0); the Sculta source tree was imported at the upstream commit
-listed above. Future entries must identify each changed upstream file, intent, upstream base, test
-coverage and merge/rebase considerations. Keep the full upstream license and source notices intact.
+The original SYLAVIS repository had only one tracked file (`LICENSE`, Apache-2.0); the Sculta source tree was imported at the upstream commit listed above. The compatibility-only test adjustment preserves behavior while allowing the declared Rust 1.82 MSRV. Future entries must identify changed files, intent, upstream base, test coverage and merge/rebase considerations. Keep the full upstream license and source notices intact.
