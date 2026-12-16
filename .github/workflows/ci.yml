@@ -240,6 +240,8 @@ jobs:
           cache: npm
       - name: Install locked npm dependencies
         run: npm ci
+      - name: Audit all resolved npm lockfile licenses
+        run: node scripts/audit_npm_licenses.mjs
       - name: Run npm test suite
         run: npm test
 

@@ -55,6 +55,7 @@ pub fn handle(
                 // Create a matching Sculta history boundary so ss_undo rolls Scene and index back
                 // together. Batch actions currently edit SS metadata, not mesh geometry.
                 scene.push_undo();
+                api.push_shared_scene_undo(scene.revision());
             }
             serde_json::to_string(&report).map_err(|e| format!("ERR: encode report: {e}"))
         }
@@ -79,6 +80,9 @@ pub fn handle(
             .map_err(|e| format!("ERR: encode failures: {e}"))
         }
         "ss_undo" => {
+            if !api.can_shared_undo(scene.revision()) {
+                return Err("ERR: no current paired Scene/metadata batch to undo".into());
+            }
             let scene_before = scene.clone();
             let api_before = api.clone();
             if !api.undo() {
@@ -89,6 +93,7 @@ pub fn handle(
                 *api = api_before;
                 return Err(format!("ERR: shared Scene undo unavailable: {error}"));
             }
+            api.finish_shared_scene_undo(scene.revision());
             Ok(format!(
                 "OK shared undo scene_revision={} metadata_revision={}",
                 scene.revision(),
@@ -108,20 +113,29 @@ fn synchronize_from_scene_with_locks(
     scene: &Scene,
     locked_ids: Option<&BTreeSet<String>>,
 ) -> (usize, bool) {
-    let records = scene
+    let mut nodes = scene
         .part_names()
         .into_iter()
-        .map(|part_name| {
-            let existing = api
-                .objects()
-                .values()
-                .find(|record| record.name == part_name);
+        .map(|name| {
+            let group = scene.part_group(&name).map(str::to_owned);
+            (format!("part:{name}"), name, group)
+        })
+        .collect::<Vec<_>>();
+    nodes.extend(scene.instance_nodes().into_iter().map(|(name, group)| {
+        (
+            format!("instance:{name}"),
+            name.to_owned(),
+            group.map(str::to_owned),
+        )
+    }));
+    let records = nodes
+        .into_iter()
+        .map(|(id, name, group)| {
+            let existing = api.objects().get(&id);
             ObjectRecord {
-                id: existing
-                    .map(|record| record.id.clone())
-                    .unwrap_or_else(|| format!("part:{part_name}")),
-                name: part_name.clone(),
-                group: scene.part_group(&part_name).map(str::to_owned),
+                id: id.clone(),
+                name,
+                group,
                 tags: existing
                     .map(|record| record.tags.clone())
                     .unwrap_or_else(BTreeSet::new),
@@ -133,18 +147,15 @@ fn synchronize_from_scene_with_locks(
                     .unwrap_or_else(BTreeMap::new),
                 locked: locked_ids.map_or_else(
                     || existing.is_some_and(|record| record.locked),
-                    |ids| {
-                        ids.contains(
-                            &existing.map_or_else(|| format!("part:{part_name}"), |r| r.id.clone()),
-                        )
-                    },
+                    |ids| ids.contains(&id),
                 ),
             }
         })
         .collect::<Vec<_>>();
     let count = records.len();
-    let changed = api.synchronize_objects(records);
-    (count, changed)
+    let objects_changed = api.synchronize_objects(records);
+    let revision_changed = api.set_source_scene_revision(scene.revision());
+    (count, objects_changed || revision_changed)
 }
 
 fn validate_arguments(name: &str, args: &Value) -> Result<(), String> {

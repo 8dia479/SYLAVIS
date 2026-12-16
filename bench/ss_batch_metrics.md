@@ -48,8 +48,23 @@ fixture `eval` whose complete observation was counted in the original capture:
 | Rough estimate including fixture eval | 176,859 (ceil(bytes / 4), not tokenizer-exact) |
 
 Because the eval response includes the entire initial Scene observation, it dominates the total and is
-not representative of the repeated SS orchestration budget. The benchmark now separates this one-time
-fixture call from the five sync/apply/page/remediate/retry workflow calls; the revised result is pending
-Actions run.
+not representative of the repeated SS orchestration budget. The benchmark therefore separates this
+one-time fixture call from the workflow budget.
+
+Run [49794748385](https://github.com/8dia479/SYLAVIS/actions/runs/49794748385), commit
+`ece893a21ddbcd2c8f910f8e49bb9e54ebc7d590`, reran the live Scene benchmark with fixture setup excluded:
+
+| Metric | Measured result |
+|---|---:|
+| Candidate objects | 1,000 |
+| Initial success / failure | 993 / 7 |
+| Failed-only retry success | 7 / 7 |
+| SS workflow tool calls (setup excluded) | 5 |
+| Complete JSON-RPC response bytes | 3,370 |
+| Rough token estimate | 843 (ceil(bytes / 4), not tokenizer-exact) |
+
+The full Rust stable/MSRV matrix, upstream baseline, npm, license audit, formatter, path guard,
+OpenCASCADE and MCP benchmark all passed in run 49794748385.
+
 - Future benchmark record should include OS/CPU, Rust version, object count, match/failure count,
   number of tool calls, response byte lengths, token estimation method, elapsed time and commit hash.

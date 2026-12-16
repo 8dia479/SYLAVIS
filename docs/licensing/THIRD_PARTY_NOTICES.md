@@ -18,16 +18,16 @@ The Cargo.lock dependency graph at the audited upstream revision includes direct
 The reviewed crate manifests/registry metadata identify the Rust dependencies as permissive
 MIT, Apache-2.0, or dual MIT/Apache-2.0 licensed. Those licenses permit combination with GPLv3
 software subject to their own attribution and notice terms; retain their notices when packaging.
-Exact versions and graph are recorded in `Cargo.lock`. A machine-generated, version-specific license
-manifest remains a build/release gate because the sandbox lacks the Rust toolchain and could not run
-`cargo metadata`/`cargo-deny` against the resolved graph.
+Exact versions and the complete resolved graph are recorded in `docs/licensing/dependency-audit.md`.
+`cargo metadata --locked` and `cargo deny check licenses` passed in Actions; preserve upstream and
+registry copyright/license notices when packaging.
 
 ## JavaScript dependencies
 
-`@anomaly/tear` is a development-only package, declared MIT in its installed package metadata.
-The lockfile is authoritative for the exact version. npm CI install and audit completed with zero
-reported vulnerabilities; vulnerability status is not a license determination. Recheck package
-license metadata and notices in release automation.
+The package lock resolves seven `@anomaly/tear` 0.3.1 packages: the core and two Windows optional
+binaries are MIT; four Linux/macOS optional binaries are MIT OR Apache-2.0. They are permissive and
+GPL-compatible. The lockfile metadata audit is `scripts/audit_npm_licenses.mjs`; full MIT and Apache
+license texts are preserved in `docs/licensing/npm-third-party-licenses.md`.
 
-No additional SYLAVIS runtime dependency has been introduced in Phase 0. Never accept an
-unreviewed dependency into the fork.
+Never accept an unreviewed dependency into the fork. If a future resolved dependency has missing or
+unapproved license metadata, the CI audit fails and adoption stops pending review.

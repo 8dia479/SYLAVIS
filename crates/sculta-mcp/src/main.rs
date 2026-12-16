@@ -969,15 +969,25 @@ mod tests {
         eval_script(&mut scene, Dialect::Pipe, "p0=box(1,1,1)\np1=box(1,1,1)").unwrap();
         scene.set_part_group("p0", "road").unwrap();
         scene.set_part_group("p1", "road").unwrap();
+        scene
+            .add_instances(
+                "tree",
+                sculta_core::primitives::make_box(1.0, 1.0, 1.0, 0),
+                vec![sculta_core::instancing::Trs::IDENTITY],
+                Some("forest".into()),
+            )
+            .unwrap();
         let before_names = scene.part_names();
         let mut api = SceneApi::default();
 
         let sync = handle_ss_tool_call(&mut api, &mut scene, "ss_sync", &json!({}));
         assert!(!sync.is_error, "{}", sync.text);
-        assert_eq!(api.objects().len(), 2);
+        assert_eq!(api.objects().len(), 3);
         assert_eq!(api.objects()["part:p0"].group.as_deref(), Some("road"));
+        assert_eq!(api.objects()["instance:tree"].group.as_deref(), Some("forest"));
 
         let request = json!({"operation_id":"mcp-op","dry_run":false,
+            "expected_scene_revision":scene.revision(),
             "select":{"group":"road"},
             "action":{"kind":"add_tag","tag":"verified"}});
         let batch = handle_ss_tool_call(&mut api, &mut scene, "ss_batch", &json!({"request":request}));
@@ -990,6 +1000,28 @@ mod tests {
         assert!(!undo.is_error, "{}", undo.text);
         assert!(!api.objects()["part:p0"].tags.contains("verified"));
         assert_eq!(scene.part_names(), before_names);
+        assert_eq!(scene.total_instance_count(), 1);
+    }
+
+    #[test]
+    fn ss_undo_refuses_to_consume_an_unrelated_scene_edit() {
+        let mut scene = Scene::new();
+        eval_script(&mut scene, Dialect::Pipe, "p=box(1,1,1)").unwrap();
+        let mut api = SceneApi::default();
+        let sync = handle_ss_tool_call(&mut api, &mut scene, "ss_sync", &json!({}));
+        assert!(!sync.is_error, "{}", sync.text);
+        let request = json!({"operation_id":"paired","select":{"ids":["part:p"]},
+            "action":{"kind":"add_tag","tag":"kept"}});
+        let batch = handle_ss_tool_call(&mut api, &mut scene, "ss_batch", &json!({"request":request}));
+        assert!(!batch.is_error, "{}", batch.text);
+
+        let edit = handle_tool_call(&mut scene, "eval", &json!({"code":"q=box(1,1,1)"}));
+        assert!(!edit.is_error, "{}", edit.text);
+        ss_tools::synchronize_from_scene(&mut api, &scene);
+        let undo = handle_ss_tool_call(&mut api, &mut scene, "ss_undo", &json!({}));
+        assert!(undo.is_error && undo.text.contains("no current paired"), "{}", undo.text);
+        assert_eq!(scene.part_names(), vec!["p", "q"]);
+        assert!(api.objects()["part:p"].tags.contains("kept"));
     }
 
     #[test]

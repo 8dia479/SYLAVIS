@@ -5,7 +5,7 @@
 - **Recorded:** 2026-12-16 UTC
 - **Branch:** `arena/648d166b-sylavis`
 - **Phase:** Phase 0/1 in progress; GitHub Actions is the required Rust verification source; no completion claims
-- **Latest passing Actions:** [run 49793652187](https://github.com/8dia479/SYLAVIS/actions/runs/49793652187), commit `4b15af9ecb7129029595ad97b0c859d25860321b`
+- **Latest passing Actions:** [run 49794748385](https://github.com/8dia479/SYLAVIS/actions/runs/49794748385), commit `ece893a21ddbcd2c8f910f8e49bb9e54ebc7d590`
 - **Upstream base:** Sculta `bdf85539a2b458ba50e2acd92ec8a15d3bbc048b`
 
 ## Completed
@@ -26,7 +26,7 @@
 - Full-workspace formatting includes inherited Sculta drift. Dedicated formatting is kept separate from Rust build/test/Clippy and limited to SS-authored files, avoiding unrelated upstream rewrites.
 - Run 49782870177 exposed a Python inventory-reporting bug after Cargo metadata generation. It was corrected; run 49783458598 subsequently passed metadata and cargo-deny.
 - Rustfmt diffs show substantial inherited formatting drift in the MCP main file. SS handlers were moved into standalone `ss_tools.rs` so SS-authored Rust can be checked independently.
-- Run 49790793879 found two additional post-MSRV `usize::is_multiple_of` calls in `sculta-print/src/lib.rs` tests; replaced them with `% 4 != 0`. Run 49791374914 then passed full Rust 1.82 and stable workspace build/test/Clippy, upstream build/default tests, formatter job, dependency audit, npm, path guard, OpenCASCADE, and 993/7 live MCP benchmark. This was the first all-green Actions run in this iteration. Live Scene sync/shared undo code was added in `eadc43e`. Run 49792493776 verified both Rust matrix jobs, npm, upstream, audit, format, OCCT and the unit benchmark, but the MCP benchmark still used the obsolete synthetic-object sync signature. Run 49793652187 passed every job after the benchmark created 1,000 real Scene parts via MCP eval, used `locked_ids`, and retried failed IDs. The measured end-to-end included fixture eval response: six calls, 707,435 JSON-RPC response bytes (~176,859 rough tokens by bytes/4). This is inflated by the one-time full Scene observation from fixture creation, not the repeated SS batch workflow. Updated the benchmark to exclude fixture setup from the orchestration budget (five SS calls) and will record its separate measurement after CI.
+- Run 49790793879 found two additional post-MSRV `usize::is_multiple_of` calls in `sculta-print/src/lib.rs` tests; replaced them with `% 4 != 0`. Run 49791374914 then passed full Rust 1.82 and stable workspace build/test/Clippy, upstream build/default tests, formatter job, dependency audit, npm, path guard, OpenCASCADE, and 993/7 live MCP benchmark. This was the first all-green Actions run in this iteration. Live Scene sync/shared undo code was added in `eadc43e`. Run 49792493776 verified both Rust matrix jobs, npm, upstream, audit, format, OCCT and the unit benchmark, but the MCP benchmark still used the obsolete synthetic-object sync signature. Run 49793652187 passed every job after the benchmark created 1,000 real Scene parts via MCP eval, used `locked_ids`, and retried failed IDs. The initial end-to-end included fixture eval response: six calls, 707,435 JSON-RPC response bytes (~176,859 rough tokens by bytes/4), dominated by Scene observation. Run 49794748385 passed after excluding fixture setup from the workflow budget: five SS calls, 3,370 response bytes, rough estimate 843 tokens. Both Rust matrix validations, workspace tests/Clippy, upstream tests, npm, audit, formatter, path guard, OCCT and MCP integration passed. The revised real-Scene workflow budget was five SS calls, 3,370 JSON-RPC bytes (~843 estimated tokens).
 
 ## Test results
 
@@ -44,14 +44,14 @@
 - Scene identity is part-name based upstream; SS stable IDs and metadata overlay still need design and
   integration tests.
 - Renderer expansion-versus-replacement decision intentionally not made.
-- Run 49793652187 on commit `4b15af9` passes all workflow jobs, including live Scene sync/shared undo MCP regression, but the benchmark's one-time fixture response is excluded in the updated script and must be remeasured. Current working-tree benchmark/report changes are not validated. Instances and rename identity migration remain open; npm dependency license notices also need verification. Do not mark Phase 1 complete.
+- Run 49794748385 on `ece893a` passed all workflow jobs, including live Scene sync/shared undo and 1,000-target live MCP benchmark (5 calls, 3,370 bytes). Current changes add instance indexing, namespace-stable IDs with stale-ID tombstones, expected Scene revision rejection, protection against undoing unrelated Scene edits, and an npm lockfile license audit plus preserved MIT/Apache texts. These changes still require CI verification. Rename semantics are documented as new ID + stale old ID, not ID migration. Do not mark Phase 1 complete.
 
 ## Next work
 
-1. Run Rust formatter and Actions matrix for the live Scene sync/shared undo implementation; fix findings.
-2. Extend Scene syncing to account for instance identity and stale references if supported by Sculta's current APIs without expanding Phase 2 scope.
-3. Verify npm dependency license notices and update audit documentation.
-4. Refresh architecture, roadmap, and progress with CI evidence; rerun full Phase 1 checks.
+1. Local Cargo/rustfmt are unavailable in this sandbox (`cargo: command not found`); `git diff --check`, npm tests and the seven-package license audit pass. Push the changes and rely on the required Actions Rust matrix/formatter to validate them; fix any failures.
+2. Confirm deterministic rename/delete behavior and expected revision contract in actual MCP integration.
+3. Update `dependency-audit.md`, `THIRD_PARTY_NOTICES.md`, benchmark metrics and npm license report from that Actions run.
+4. Review and check off only CI-verified Phase 1 roadmap criteria, rerun the full matrix, then report.
 
 ## Last commit
 

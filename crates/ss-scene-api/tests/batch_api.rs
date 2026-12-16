@@ -33,6 +33,7 @@ fn thousand_objects_partial_failure_retry_only_failed_undo_and_idempotency() {
         operation_id: "preview".into(),
         idempotency_key: None,
         retry_of: None,
+        expected_scene_revision: None,
         dry_run: true,
         select: selector(),
         action: BatchAction::ApplyPreset {
@@ -46,6 +47,7 @@ fn thousand_objects_partial_failure_retry_only_failed_undo_and_idempotency() {
         operation_id: "batch-1".into(),
         idempotency_key: Some("key-1".into()),
         retry_of: None,
+        expected_scene_revision: None,
         dry_run: false,
         select: selector(),
         action: BatchAction::ApplyPreset {
@@ -87,6 +89,7 @@ fn thousand_objects_partial_failure_retry_only_failed_undo_and_idempotency() {
         operation_id: "batch-1-retry".into(),
         idempotency_key: Some("key-retry".into()),
         retry_of: Some("batch-1".into()),
+        expected_scene_revision: None,
         dry_run: false,
         select: retry_sel,
         action: BatchAction::ApplyPreset {
@@ -100,6 +103,7 @@ fn thousand_objects_partial_failure_retry_only_failed_undo_and_idempotency() {
         operation_id: "different-name".into(),
         idempotency_key: Some("key-retry".into()),
         retry_of: None,
+        expected_scene_revision: None,
         dry_run: false,
         select: Selector::default(),
         action: BatchAction::AddTag {
@@ -133,6 +137,7 @@ fn retry_source_enforces_failed_target_membership() {
         operation_id: "source".into(),
         idempotency_key: None,
         retry_of: None,
+        expected_scene_revision: None,
         dry_run: false,
         select: selector(),
         action: BatchAction::SetProperty {
@@ -145,6 +150,7 @@ fn retry_source_enforces_failed_target_membership() {
         operation_id: "bad-retry".into(),
         idempotency_key: None,
         retry_of: Some("source".into()),
+        expected_scene_revision: None,
         dry_run: false,
         select: Selector {
             ids: vec!["obj-0001".into()],
@@ -169,4 +175,43 @@ fn selector_exclusions_and_glob_are_deterministic() {
     s.exclude_tags.clear();
     s.name_pattern = Some("Road_00?1".into());
     assert_eq!(api.select(&s), vec!["obj-0001"]);
+}
+
+#[test]
+fn stale_scene_revision_and_deleted_ids_are_reported_explicitly() {
+    let mut api = SceneApi::default();
+    let mut record = obj(1);
+    record.id = "part:removed".into();
+    api.synchronize_objects(vec![record]);
+    api.set_source_scene_revision(10);
+    api.synchronize_objects(Vec::new());
+    api.set_source_scene_revision(11);
+
+    let stale_id = api.apply(BatchRequest {
+        operation_id: "stale-id".into(),
+        idempotency_key: None,
+        retry_of: None,
+        expected_scene_revision: Some(11),
+        dry_run: false,
+        select: Selector {
+            ids: vec!["part:removed".into()],
+            ..Default::default()
+        },
+        action: BatchAction::AddTag { tag: "x".into() },
+    });
+    assert_eq!(stale_id.failed, 1);
+    assert_eq!(stale_id.failures[0].code, "STALE_OBJECT_ID");
+    assert!(api.is_stale_id("part:removed"));
+
+    let stale_revision = api.apply(BatchRequest {
+        operation_id: "stale-revision".into(),
+        idempotency_key: None,
+        retry_of: None,
+        expected_scene_revision: Some(10),
+        dry_run: false,
+        select: Selector::default(),
+        action: BatchAction::AddTag { tag: "x".into() },
+    });
+    assert_eq!(stale_revision.failed, 1);
+    assert_eq!(stale_revision.failures[0].code, "STALE_SCENE_REVISION");
 }

@@ -118,6 +118,8 @@ pub struct BatchRequest {
     #[serde(default)]
     pub retry_of: Option<String>,
     #[serde(default)]
+    pub expected_scene_revision: Option<u64>,
+    #[serde(default)]
     pub dry_run: bool,
     pub select: Selector,
     pub action: BatchAction,
@@ -150,10 +152,42 @@ pub struct SceneApi {
     undo: Vec<BTreeMap<String, ObjectRecord>>,
     results: BTreeMap<String, BatchReport>,
     failure_pages: BTreeMap<String, Vec<Failure>>,
+    stale_ids: BTreeSet<String>,
+    source_scene_revision: Option<u64>,
+    shared_undo_scene_revisions: Vec<u64>,
 }
 impl SceneApi {
     pub fn revision(&self) -> u64 {
         self.revision
+    }
+    pub fn source_scene_revision(&self) -> Option<u64> {
+        self.source_scene_revision
+    }
+    pub fn set_source_scene_revision(&mut self, revision: u64) -> bool {
+        if self.source_scene_revision == Some(revision) {
+            return false;
+        }
+        self.source_scene_revision = Some(revision);
+        self.undo.clear();
+        self.shared_undo_scene_revisions.clear();
+        self.revision += 1;
+        true
+    }
+    pub fn push_shared_scene_undo(&mut self, scene_revision: u64) {
+        self.shared_undo_scene_revisions.push(scene_revision);
+    }
+    pub fn can_shared_undo(&self, scene_revision: u64) -> bool {
+        self.shared_undo_scene_revisions.last() == Some(&scene_revision)
+    }
+    pub fn finish_shared_scene_undo(&mut self, current_scene_revision: u64) {
+        self.shared_undo_scene_revisions.pop();
+        self.source_scene_revision = Some(current_scene_revision);
+        for revision in &mut self.shared_undo_scene_revisions {
+            *revision = current_scene_revision;
+        }
+    }
+    pub fn is_stale_id(&self, id: &str) -> bool {
+        self.stale_ids.contains(id)
     }
     pub fn objects(&self) -> &BTreeMap<String, ObjectRecord> {
         &self.objects
@@ -164,7 +198,19 @@ impl SceneApi {
     }
     pub fn replace_objects(&mut self, records: Vec<ObjectRecord>) {
         self.undo.push(self.objects.clone());
-        self.objects = records.into_iter().map(|o| (o.id.clone(), o)).collect();
+        let next = records
+            .into_iter()
+            .map(|object| (object.id.clone(), object))
+            .collect::<BTreeMap<_, _>>();
+        for id in self.objects.keys() {
+            if !next.contains_key(id) {
+                self.stale_ids.insert(id.clone());
+            }
+        }
+        for id in next.keys() {
+            self.stale_ids.remove(id);
+        }
+        self.objects = next;
         self.revision += 1;
     }
     /// Refresh the index from the live Scene without creating a user-visible undo step.
@@ -176,6 +222,14 @@ impl SceneApi {
         if self.objects == next {
             return false;
         }
+        for id in self.objects.keys() {
+            if !next.contains_key(id) {
+                self.stale_ids.insert(id.clone());
+            }
+        }
+        for id in next.keys() {
+            self.stale_ids.remove(id);
+        }
         self.objects = next;
         self.revision += 1;
         true
@@ -183,6 +237,7 @@ impl SceneApi {
     pub fn remove(&mut self, id: &str) -> bool {
         let changed = self.objects.remove(id).is_some();
         if changed {
+            self.stale_ids.insert(id.to_owned());
             self.revision += 1;
         }
         changed
@@ -204,6 +259,31 @@ impl SceneApi {
             let mut r = old.clone();
             r.replayed = true;
             return r;
+        }
+        if let Some(expected) = req.expected_scene_revision {
+            if self.source_scene_revision != Some(expected) {
+                let stale = failure(
+                    "scene",
+                    "STALE_SCENE_REVISION",
+                    true,
+                    "SYNC_SCENE_AND_RESUBMIT_WITH_CURRENT_REVISION",
+                );
+                let report = BatchReport {
+                    operation_id: req.operation_id,
+                    matched: 0,
+                    succeeded: 0,
+                    failed: 1,
+                    dry_run: req.dry_run,
+                    object_ids: Vec::new(),
+                    failures: vec![stale.clone()],
+                    cursor: Some(key.clone()),
+                    revision: self.revision,
+                    replayed: false,
+                };
+                self.failure_pages.insert(key.clone(), vec![stale]);
+                self.results.insert(key, report.clone());
+                return report;
+            }
         }
         let ids = self.select(&req.select);
         if req.dry_run {
@@ -234,8 +314,25 @@ impl SceneApi {
                 })
         });
         let before = self.objects.clone();
+        let missing_ids = req
+            .select
+            .ids
+            .iter()
+            .filter(|id| !self.objects.contains_key(*id))
+            .cloned()
+            .collect::<BTreeSet<_>>();
         let mut successes = 0usize;
-        let mut failures = Vec::new();
+        let mut failures = missing_ids
+            .iter()
+            .map(|id| {
+                let code = if self.is_stale_id(id) {
+                    "STALE_OBJECT_ID"
+                } else {
+                    "OBJECT_NOT_FOUND"
+                };
+                failure(id, code, false, "SYNC_SCENE_AND_REFRESH_SELECTION")
+            })
+            .collect::<Vec<_>>();
         for id in &ids {
             if let Some(allowed) = &retry_targets {
                 if !allowed.as_ref().is_some_and(|set| set.contains(id)) {
@@ -284,11 +381,16 @@ impl SceneApi {
         let cursor = (!failures.is_empty()).then(|| key.clone());
         let report = BatchReport {
             operation_id: req.operation_id,
-            matched: ids.len(),
+            matched: ids.len() + missing_ids.len(),
             succeeded: successes,
             failed: failures.len(),
             dry_run: false,
-            object_ids: ids.iter().take(25).cloned().collect(),
+            object_ids: ids
+                .iter()
+                .chain(missing_ids.iter())
+                .take(25)
+                .cloned()
+                .collect(),
             failures: failures.iter().take(25).cloned().collect(),
             cursor,
             revision: self.revision,
@@ -312,6 +414,14 @@ impl SceneApi {
     }
     pub fn undo(&mut self) -> bool {
         if let Some(snapshot) = self.undo.pop() {
+            for id in self.objects.keys() {
+                if !snapshot.contains_key(id) {
+                    self.stale_ids.insert(id.clone());
+                }
+            }
+            for id in snapshot.keys() {
+                self.stale_ids.remove(id);
+            }
             self.objects = snapshot;
             self.revision += 1;
             true

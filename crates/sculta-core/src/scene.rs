@@ -1816,6 +1816,15 @@ impl Scene {
         Ok(count)
     }
 
+    /// Snapshot instance node names and groups for external metadata adapters.
+    pub fn instance_nodes(&self) -> Vec<(&str, Option<&str>)> {
+        self.instances
+            .values()
+            .flatten()
+            .map(|instance| (instance.name.as_str(), instance.group.as_deref()))
+            .collect()
+    }
+
     /// Total number of lightweight scene instances currently registered across all instance sets.
     pub fn total_instance_count(&self) -> usize {
         self.instances.values().map(Vec::len).sum()

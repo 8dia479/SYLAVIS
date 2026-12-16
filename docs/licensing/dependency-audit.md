@@ -7,9 +7,11 @@ Audit date: 2026-12-16. Upstream revision: `bdf85539a2b458ba50e2acd92ec8a15d3bbc
 ## Scope and result
 
 The resolved Cargo inventory and `cargo deny check licenses` passed in Actions run
-[49784294849](https://github.com/8dia479/SYLAVIS/actions/runs/49784294849). The inventory below is copied from
-that run's Cargo metadata annotation. No GPL-incompatible dependency was found. npm tests pass, but
-npm license metadata verification remains a separate closure item.
+[49794748385](https://github.com/8dia479/SYLAVIS/actions/runs/49794748385). The inventory below is copied from
+that run's Cargo metadata annotation. The lockfile's seven resolved npm packages also passed
+`scripts/audit_npm_licenses.mjs` locally; CI enforcement is being added with the current checkpoint.
+All observed licenses are GPL-compatible permissive MIT/Apache/Unlicense/Unicode expressions. No
+GPL-incompatible dependency was found.
 
 | Package | Version | Resolved license | Source |
 |---|---:|---|---|
@@ -36,6 +38,21 @@ npm license metadata verification remains a separate closure item.
 | thiserror-impl | 2.0.21 | MIT OR Apache-2.0 | registry |
 | unicode-ident | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 | registry |
 | zmij | 1.0.23 | MIT | registry |
+
+## npm lockfile inventory
+
+| Package | Version | License |
+|---|---:|---|
+| `@anomaly/tear` | 0.3.1 | MIT |
+| `@anomaly/tear-cli-darwin-arm64` | 0.3.1 | MIT OR Apache-2.0 |
+| `@anomaly/tear-cli-darwin-x64` | 0.3.1 | MIT OR Apache-2.0 |
+| `@anomaly/tear-cli-linux-arm64` | 0.3.1 | MIT OR Apache-2.0 |
+| `@anomaly/tear-cli-linux-x64` | 0.3.1 | MIT OR Apache-2.0 |
+| `@anomaly/tear-cli-win32-arm64` | 0.3.1 | MIT |
+| `@anomaly/tear-cli-win32-x64` | 0.3.1 | MIT |
+
+The lockfile audit rejects absent metadata or license identifiers outside the explicit permissive
+allowlist. Full MIT and Apache-2.0 notice texts are in `npm-third-party-licenses.md`.
 
 ## Required closure checks
 
