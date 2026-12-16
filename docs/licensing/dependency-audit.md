@@ -39,6 +39,15 @@ GPL-incompatible dependency was found.
 | unicode-ident | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 | registry |
 | zmij | 1.0.23 | MIT | registry |
 
+## Phase 2 physics engine
+
+Rapier 0.22.0 is an Apache-2.0 Rust-native 3D rigid-body engine; Apache-2.0 is compatible with
+this GPL-3.0-or-later distribution. Its crate is isolated in `ss-physics` and does not construct a
+world until explicit activation. The dependency's full resolved transitive graph is subject to the
+same CI `cargo-deny` license policy. Jolt was also reviewed: MIT license and deterministic simulation,
+but C++ integration adds FFI/build cost for the current Rust-only Drop scope. Decision and
+reproducibility caveats are recorded in `docs/PROGRESS.md`.
+
 ## npm lockfile inventory
 
 | Package | Version | License |

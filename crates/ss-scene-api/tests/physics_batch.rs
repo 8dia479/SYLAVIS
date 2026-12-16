@@ -34,6 +34,17 @@ fn batch(
     })
 }
 #[test]
+fn physics_engine_stays_dormant_until_physics_action() {
+    let mut api=SceneApi::default();
+    assert!(!api.physics_initialized());
+    api.replace_objects(vec![object("a")]);
+    assert!(!api.physics_initialized());
+    let report=batch(&mut api,"gravity",BatchAction::AddGravity{gravity:[0.0,-9.81,0.0]},None);
+    assert_eq!(report.succeeded,1);
+    assert!(api.physics_initialized());
+    assert_eq!(api.physics_stats().unwrap().body_count,1);
+}
+#[test]
 fn physics_batch_actions_are_atomic_per_target_and_failed_only_retryable() {
     let mut api = SceneApi::default();
     api.replace_objects(vec![object("a"), {

@@ -170,6 +170,11 @@ fn tools_schema() -> Value {
             "inputSchema": {"type":"object","properties":{"cursor":{"type":"string"},"offset":{"type":"integer"},"limit":{"type":"integer"}},"required":["cursor"]}
         },
         {
+            "name": "ss_physics",
+            "description": "Enable and control optional rigid-body Drop simulation; fixed-step deterministic stepping, named checkpoints and statistics.",
+            "inputSchema": {"type":"object","properties":{"command":{"type":"string","enum":["enable","step","checkpoint","restore","stats"]},"steps":{"type":"integer"},"deterministic":{"type":"boolean"},"name":{"type":"string"}},"required":["command"]}
+        },
+        {
             "name": "ss_undo",
             "description": "Undo the most recent SS metadata batch.",
             "inputSchema": {"type":"object","properties":{}}
@@ -518,6 +523,7 @@ const TOOL_ARGUMENTS: &[(&str, &[&str])] = &[
     ("ss_batch", &["request"]),
     ("ss_failures", &["cursor", "limit", "offset"]),
     ("ss_undo", &[]),
+    ("ss_physics", &["command", "steps", "deterministic", "name"]),
 ];
 
 /// Refuse an argument the tool does not declare, so a typo (`stirct`) or an option the tool
@@ -642,7 +648,7 @@ fn handle_tool_call_result(scene: &mut Scene, name: &str, args: &Value) -> Resul
             export_paths(scene, &paths, options, Vec::new())
         }
         other => Err(format!(
-            "ERR: unknown tool '{other}' (valid: eval, inspect, tx, export, ss_sync, ss_batch, ss_failures, ss_undo)"
+            "ERR: unknown tool '{other}' (valid: eval, inspect, tx, export, ss_sync, ss_batch, ss_failures, ss_undo, ss_physics)"
         )),
     }
 }
@@ -1001,6 +1007,21 @@ mod tests {
         assert!(!api.objects()["part:p0"].tags.contains("verified"));
         assert_eq!(scene.part_names(), before_names);
         assert_eq!(scene.total_instance_count(), 1);
+    }
+
+    #[test]
+    fn ss_physics_mcp_activation_step_checkpoint_and_stats() {
+        let mut scene=Scene::new();
+        let mut api=SceneApi::default();
+        assert!(!api.physics_initialized());
+        let enabled=handle_ss_tool_call(&mut api,&mut scene,"ss_physics",&json!({"command":"enable"}));
+        assert!(!enabled.is_error && api.physics_initialized(),"{}",enabled.text);
+        let checkpoint=handle_ss_tool_call(&mut api,&mut scene,"ss_physics",&json!({"command":"checkpoint","name":"start"}));
+        assert!(!checkpoint.is_error,"{}",checkpoint.text);
+        let step=handle_ss_tool_call(&mut api,&mut scene,"ss_physics",&json!({"command":"step","steps":2,"deterministic":true}));
+        assert!(!step.is_error && step.text.contains("steps"),"{}",step.text);
+        let restore=handle_ss_tool_call(&mut api,&mut scene,"ss_physics",&json!({"command":"restore","name":"start"}));
+        assert!(!restore.is_error,"{}",restore.text);
     }
 
     #[test]
