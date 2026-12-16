@@ -9,6 +9,7 @@
 use sculta_core::invariants::DisplayVolume;
 use sculta_core::{Scene, SceneError};
 use sculta_lang::{eval_script, spec_topic, Dialect, SPEC_PIPE};
+use ss_scene_api::{BatchRequest, ObjectRecord, SceneApi};
 use serde_json::{json, Value};
 use std::fs::OpenOptions;
 use std::io::{self, Write};
@@ -150,6 +151,26 @@ fn tools_schema() -> Value {
                     "view": { "type": "string", "description": "quad|front|back|right|left|top|iso" }
                 }
             }
+        },
+        {
+            "name": "ss_sync",
+            "description": "Replace SS object identity/metadata index from the current scene adapter snapshot.",
+            "inputSchema": {"type":"object","properties":{"objects":{"type":"array","items":{"type":"object"}}},"required":["objects"]}
+        },
+        {
+            "name": "ss_batch",
+            "description": "Dry-run or apply a selection-based idempotent batch. Returns summary and failure cursor.",
+            "inputSchema": {"type":"object","properties":{"request":{"type":"object"}},"required":["request"]}
+        },
+        {
+            "name": "ss_failures",
+            "description": "Read a bounded page of structured failures from a batch cursor.",
+            "inputSchema": {"type":"object","properties":{"cursor":{"type":"string"},"offset":{"type":"integer"},"limit":{"type":"integer"}},"required":["cursor"]}
+        },
+        {
+            "name": "ss_undo",
+            "description": "Undo the most recent SS metadata batch.",
+            "inputSchema": {"type":"object","properties":{}}
         }
     ])
 }
@@ -435,6 +456,38 @@ fn handle_tool_call(scene: &mut Scene, name: &str, args: &Value) -> ToolCallResu
     }
 }
 
+fn handle_ss_tool_call(api: &mut SceneApi, name: &str, args: &Value) -> ToolCallResult {
+    let result = (|| -> Result<String, String> {
+        if !args.is_object() { return Err("ERR: tool arguments must be an object".into()); }
+        check_known_arguments(name, args)?;
+        match name {
+            "ss_sync" => {
+                let raw = args.get("objects").and_then(Value::as_array).ok_or("ERR: objects must be an array")?;
+                let objects = raw.iter().cloned().map(serde_json::from_value::<ObjectRecord>).collect::<Result<Vec<_>,_>>().map_err(|e| format!("ERR: invalid object record: {e}"))?;
+                let count = objects.len();
+                api.replace_objects(objects);
+                Ok(format!("OK synced objects={count} revision={}", api.revision()))
+            }
+            "ss_batch" => {
+                let value = args.get("request").cloned().ok_or("ERR: request is required")?;
+                let req: BatchRequest = serde_json::from_value(value).map_err(|e| format!("ERR: invalid batch request: {e}"))?;
+                let report = api.apply(req);
+                serde_json::to_string(&report).map_err(|e| format!("ERR: encode report: {e}"))
+            }
+            "ss_failures" => {
+                let cursor = args.get("cursor").and_then(Value::as_str).ok_or("ERR: cursor is required")?;
+                let offset = args.get("offset").and_then(Value::as_u64).unwrap_or(0) as usize;
+                let limit = args.get("limit").and_then(Value::as_u64).unwrap_or(25).clamp(1,100) as usize;
+                let page = api.failure_page(cursor, offset, limit);
+                serde_json::to_string(&json!({"cursor":cursor,"offset":offset,"count":page.len(),"failures":page})).map_err(|e| format!("ERR: encode failures: {e}"))
+            }
+            "ss_undo" => Ok(if api.undo() { format!("OK undone revision={}",api.revision()) } else { "ERR: nothing to undo".into() }),
+            _ => Err(format!("ERR: unknown SS tool '{name}'")),
+        }
+    })();
+    match result { Ok(text) => ToolCallResult::ok_with_pngs(text,vec![]), Err(e) => ToolCallResult::err(e) }
+}
+
 fn export_paths(
     scene: &mut Scene,
     paths: &[String],
@@ -479,6 +532,10 @@ const TOOL_ARGUMENTS: &[(&str, &[&str])] = &[
     ("inspect", &["lint", "part", "topic"]),
     ("tx", &["action", "tag"]),
     ("export", &["part", "path", "paths", "scene", "size", "view"]),
+    ("ss_sync", &["objects"]),
+    ("ss_batch", &["request"]),
+    ("ss_failures", &["cursor", "limit", "offset"]),
+    ("ss_undo", &[]),
 ];
 
 /// Refuse an argument the tool does not declare, so a typo (`stirct`) or an option the tool
@@ -603,7 +660,7 @@ fn handle_tool_call_result(scene: &mut Scene, name: &str, args: &Value) -> Resul
             export_paths(scene, &paths, options, Vec::new())
         }
         other => Err(format!(
-            "ERR: unknown tool '{other}' (valid: eval, inspect, tx, export)"
+            "ERR: unknown tool '{other}' (valid: eval, inspect, tx, export, ss_sync, ss_batch, ss_failures, ss_undo)"
         )),
     }
 }
@@ -776,6 +833,7 @@ fn main() {
     let stdout = io::stdout();
     let mut scene = Scene::new();
     scene.set_fs_import_roots(roots);
+    let mut ss_api = SceneApi::default();
     let mut rec_seq: u64 = 0;
     let mut journal_warning_shown = false;
 
@@ -856,7 +914,8 @@ fn main() {
                 // Neither stdin nor stdout lock is held across handle_tool_call (avoids lock-order
                 // deadlock with scoped worker threads in boolean.rs), and panics are isolated.
                 let call_res = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    handle_tool_call(&mut scene, name, &args)
+                    if name.starts_with("ss_") { handle_ss_tool_call(&mut ss_api, name, &args) }
+                    else { handle_tool_call(&mut scene, name, &args) }
                 })) {
                     Ok(res) => res,
                     Err(payload) => {
@@ -914,6 +973,33 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ss_batch_mcp_tools_round_trip_and_page_partial_failures() {
+        use std::collections::{BTreeMap, BTreeSet};
+        let mut api = SceneApi::default();
+        let objects = (0..10).map(|i| ObjectRecord {
+            id: format!("part-{i}"), name: format!("Road_{i}"), group: Some("road".into()),
+            tags: BTreeSet::from(["wet".into()]), object_type: "MESH".into(),
+            properties: BTreeMap::new(), locked: i >= 8,
+        }).collect::<Vec<_>>();
+        let sync = handle_ss_tool_call(&mut api, "ss_sync", &json!({"objects":objects}));
+        assert!(!sync.is_error, "{}", sync.text);
+        let request = json!({"operation_id":"mcp-op","dry_run":false,
+            "select":{"group":"road","tags":["wet"],"name_pattern":"Road_*","object_type":"MESH"},
+            "action":{"kind":"apply_preset","preset":"ASPHALT_WET_OLD","overrides":{}}});
+        let batch = handle_ss_tool_call(&mut api, "ss_batch", &json!({"request":request}));
+        assert!(!batch.is_error, "{}", batch.text);
+        let report: Value = serde_json::from_str(&batch.text).unwrap();
+        assert_eq!(report["succeeded"], 8);
+        assert_eq!(report["failed"], 2);
+        let cursor = report["cursor"].as_str().unwrap();
+        let page = handle_ss_tool_call(&mut api, "ss_failures", &json!({"cursor":cursor,"limit":20}));
+        let value: Value = serde_json::from_str(&page.text).unwrap();
+        assert_eq!(value["count"], 2);
+        let undo = handle_ss_tool_call(&mut api, "ss_undo", &json!({}));
+        assert!(!undo.is_error, "{}", undo.text);
+    }
 
     #[test]
     fn issue_490_mcp_reports_perturbed_boolean() {

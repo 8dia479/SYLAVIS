@@ -9,6 +9,7 @@
 | `NOTICE` | New SYLAVIS fork attribution and modification notice | SYLAVIS-authored file |
 | `docs/licensing/*` | New license configuration and audit records | SYLAVIS-authored files |
 | `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`, `docs/PROGRESS.md` | New SYLAVIS documentation | SYLAVIS-authored files |
+| `Cargo.toml`, `Cargo.lock`, `crates/sculta-mcp/Cargo.toml`, `crates/sculta-mcp/src/main.rs` | Add `ss-scene-api` workspace crate and SS MCP tool adapters | Phase 1 implementation in progress; Rust compilation/tests blocked by unavailable toolchain |
 
 No upstream Rust implementation file has yet been modified. The original repository had only one
 tracked file (`LICENSE`, Apache-2.0); the Sculta source tree was imported at the upstream commit

@@ -78,6 +78,7 @@ dependencies = [
  "sculta-core",
  "sculta-lang",
  "serde_json",
+ "ss-scene-api",
 ]
 
 [[package]]
@@ -106,6 +107,14 @@ version = "0.4.8-dev"
 dependencies = [
  "sculta-core",
  "sculta-lang",
+ "serde_json",
+]
+
+[[package]]
+name = "ss-scene-api"
+version = "0.1.0"
+dependencies = [
+ "serde",
  "serde_json",
 ]
 

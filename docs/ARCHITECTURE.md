@@ -68,18 +68,21 @@ language, CLI and MCP. Optional crate trees also need inclusion in follow-up tar
 
 ## SS boundary and Phase 1 contracts
 
-Phase 1 adds an SS Scene API adapter over existing named parts/instances, with stable opaque IDs
-owned by SS metadata, revision-aware lookup, selectors, dry-run plans, batched operations, structured
-per-object outcomes, paged failure details, idempotency keys and undo. Selection supports predicates,
-groups, tags, name patterns, types, explicit IDs, and exclusions. Mutations route through a single
-validated service boundary; MCP does not mutate core fields directly. Retain a mapping audit so the
-adapter can reject stale references rather than accidentally target a different part after rename.
+Phase 1 adds the `ss-scene-api` crate as an SS metadata overlay and MCP tools `ss_sync`, `ss_batch`,
+`ss_failures`, and `ss_undo`. It defines object records, selectors, dry-run, batch actions, structured
+per-object outcomes, cursor-based failure paging, idempotency keys and undo. Selection supports
+explicit IDs, group, tags, name glob, type, property equality and exclusions. `ss_sync` currently
+accepts an object snapshot from a future Scene adapter; **automatic synchronization from live Sculta
+Scene mutations is not yet implemented**. The current API demonstrates the contract but is not yet a
+fully wired live-scene operation. This remains a Phase 1 task and must be completed and validated
+before the phase can be considered done.
 
-Each operation returns an operation ID, matched/succeeded/failed counts, undo token/revision,
-retriability and a cursor for details. Retry must accept only the failed object IDs from a prior
-operation and be safe under the same idempotency key. Dry-run must be non-mutating. Tests must
-exercise 1,000 targets with a known partial failure, retry only failed targets, undo, duplicate
-idempotent requests and existing Sculta regression cases.
+The current report returns operation ID, matched/succeeded/failed counts, a bounded sample of IDs,
+up to 25 actionable failures, a cursor and revision. Undo is currently stack-based, not token-addressed.
+A follow-up must define stale revisions and explicit retry provenance; the API currently permits a
+caller to construct an explicit-ID selector rather than cryptographically binding retries to a prior
+failure report. Dry-run is non-mutating. Tests are authored for 1,000 targets with partial failure,
+failed-only retry, undo and duplicate idempotency, but remain unexecuted until Rust is available.
 
 ## Out of scope
 
