@@ -5,7 +5,7 @@
 - **Recorded:** 2026-12-16 UTC
 - **Branch:** `arena/648d166b-sylavis`
 - **Phase:** Phase 0/1 in progress; GitHub Actions is the required Rust verification source; no completion claims
-- **Latest Actions:** [run 49790216633](https://github.com/8dia479/SYLAVIS/actions/runs/49790216633), commit `054c5e346ed71fc032aa088292999f39422de6fb`
+- **Latest Actions:** [run 49790793879](https://github.com/8dia479/SYLAVIS/actions/runs/49790793879), commit `d26ddb6a8a97f6a1e5a30c3bb053564380717f91`
 - **Upstream base:** Sculta `bdf85539a2b458ba50e2acd92ec8a15d3bbc048b`
 
 ## Completed
@@ -26,7 +26,7 @@
 - Full-workspace formatting includes inherited Sculta drift. Dedicated formatting is kept separate from Rust build/test/Clippy and limited to SS-authored files, avoiding unrelated upstream rewrites.
 - Run 49782870177 exposed a Python inventory-reporting bug after Cargo metadata generation. It was corrected; run 49783458598 subsequently passed metadata and cargo-deny.
 - Rustfmt diffs show substantial inherited formatting drift in the MCP main file. SS handlers were moved into standalone `ss_tools.rs` so SS-authored Rust can be checked independently.
-- Run 49788887438: formatter, license audit, upstream baseline, npm, path guard, OCCT, and 993/7+MCP benchmark passed. Rust stable build/test/Clippy passed, but full workspace tests under 1.82 failed compiling `sculta-print/tests/cli_and_mcp.rs`: `usize::is_multiple_of` is unstable at the declared MSRV (two call sites). Replaced both with equivalent `% 4 != 0` checks and recorded the upstream test-only compatibility edit in the modification ledger. Run 49790216633 confirmed the same Rust 1.82 compiler failure while stable tests and benchmark passed; this compatibility fix awaits its validation run.
+- Run 49788887438: formatter, license audit, upstream baseline, npm, path guard, OCCT, and 993/7+MCP benchmark passed. Rust stable build/test/Clippy passed, but full workspace tests under 1.82 failed compiling `sculta-print/tests/cli_and_mcp.rs`: `usize::is_multiple_of` is unstable at the declared MSRV (two call sites). Replaced both with equivalent `% 4 != 0` checks and recorded the upstream test-only compatibility edit in the modification ledger. Run 49790216633 confirmed `cli_and_mcp.rs` test-only usage. Run 49790793879 then found the same unstable `usize::is_multiple_of` calls in the `sculta-print` library's `#[cfg(test)]` helper. Replaced those two calls with modulo checks as well; stable validation and benchmark passed in 49790793879, while 1.82 still failed on these helper calls before the latest change. The revised commit will rerun both toolchains.
 
 ## Test results
 
