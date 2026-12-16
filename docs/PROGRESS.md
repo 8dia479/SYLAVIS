@@ -49,5 +49,5 @@
 
 ## Last commit
 
-`a75dd12` — SS foundation: record npm validation checkpoint (2026-12-16 UTC). This is the last
-pushed checkpoint; the current Phase 1 changes are uncommitted and unvalidated.
+`2be5426` — SS Scene API: add batch selection and MCP adapter draft (2026-12-16 UTC). This records
+the current pushed implementation checkpoint; Rust compilation and tests remain unverified.
