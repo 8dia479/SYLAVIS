@@ -3,10 +3,10 @@
 //! Geometry remains owned by Sculta; adapters synchronize these metadata records to named parts.
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use ss_physics::{Checkpoint, PhysicsStats, PhysicsWorld};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
-use ss_physics::{Checkpoint, PhysicsStats, PhysicsWorld};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct ObjectRecord {
@@ -176,31 +176,63 @@ impl SceneApi {
         self.revision
     }
     /// The physics engine is not constructed until an explicit physics operation asks for it.
-    pub fn physics_initialized(&self) -> bool { self.physics.is_some() }
-    pub fn physics_enable(&mut self) { self.physics.get_or_insert_with(|| Rc::new(RefCell::new(PhysicsWorld::new()))); }
-    pub fn physics_add_box(&mut self, id: &str, position: [f32;3], half_extents: [f32;3], dynamic: bool) -> bool {
+    pub fn physics_initialized(&self) -> bool {
+        self.physics.is_some()
+    }
+    pub fn physics_enable(&mut self) {
+        self.physics
+            .get_or_insert_with(|| Rc::new(RefCell::new(PhysicsWorld::new())));
+    }
+    pub fn physics_add_box(
+        &mut self,
+        id: &str,
+        position: [f32; 3],
+        half_extents: [f32; 3],
+        dynamic: bool,
+    ) -> bool {
         self.physics_enable();
-        self.physics.as_ref().is_some_and(|world| world.borrow_mut().add_box(id, position, half_extents, dynamic))
+        self.physics.as_ref().is_some_and(|world| {
+            world
+                .borrow_mut()
+                .add_box(id, position, half_extents, dynamic)
+        })
     }
-    pub fn physics_set_gravity(&mut self, gravity: [f32;3]) -> bool {
-        self.physics_enable(); self.physics.as_ref().is_some_and(|world| world.borrow_mut().set_gravity(gravity))
+    pub fn physics_set_gravity(&mut self, gravity: [f32; 3]) -> bool {
+        self.physics_enable();
+        self.physics
+            .as_ref()
+            .is_some_and(|world| world.borrow_mut().set_gravity(gravity))
     }
-    pub fn physics_move(&mut self, id: &str, delta: [f32;3]) -> bool {
-        self.physics.as_ref().is_some_and(|world| world.borrow_mut().move_body(id,delta))
+    pub fn physics_move(&mut self, id: &str, delta: [f32; 3]) -> bool {
+        self.physics
+            .as_ref()
+            .is_some_and(|world| world.borrow_mut().move_body(id, delta))
     }
     pub fn physics_step(&mut self, steps: u32, deterministic: bool) -> bool {
-        let Some(world)=&self.physics else { return false; };
-        world.borrow_mut().step(steps, deterministic); true
+        let Some(world) = &self.physics else {
+            return false;
+        };
+        world.borrow_mut().step(steps, deterministic);
+        true
     }
     pub fn physics_checkpoint(&mut self, name: &str) -> bool {
-        let Some(world)=&self.physics else { return false; };
-        self.physics_checkpoints.insert(name.to_owned(), world.borrow().checkpoint()); true
+        let Some(world) = &self.physics else {
+            return false;
+        };
+        self.physics_checkpoints
+            .insert(name.to_owned(), world.borrow().checkpoint());
+        true
     }
     pub fn physics_restore(&mut self, name: &str) -> bool {
-        let (Some(world),Some(checkpoint))=(&self.physics,self.physics_checkpoints.get(name)) else { return false; };
+        let (Some(world), Some(checkpoint)) = (&self.physics, self.physics_checkpoints.get(name))
+        else {
+            return false;
+        };
         world.borrow_mut().restore(checkpoint)
     }
-    pub fn physics_stats(&self) -> Option<PhysicsStats> { self.physics.as_ref().map(|world| world.borrow().stats()) }
+    pub fn physics_stats(&self) -> Option<PhysicsStats> {
+        self.physics.as_ref().map(|world| world.borrow().stats())
+    }
     pub fn source_scene_revision(&self) -> Option<u64> {
         self.source_scene_revision
     }
@@ -355,7 +387,10 @@ impl SceneApi {
                 })
         });
         let before = self.objects.clone();
-        let physics_before = self.physics.as_ref().map(|world| world.borrow().checkpoint());
+        let physics_before = self
+            .physics
+            .as_ref()
+            .map(|world| world.borrow().checkpoint());
         let missing_ids = req
             .select
             .ids
@@ -414,27 +449,41 @@ impl SceneApi {
                     successes += 1;
                 }
                 BatchAction::AddGravity { gravity } if gravity.iter().all(|v| v.is_finite()) => {
-                    let world = self.physics.get_or_insert_with(|| Rc::new(RefCell::new(PhysicsWorld::new())));
+                    let world = self
+                        .physics
+                        .get_or_insert_with(|| Rc::new(RefCell::new(PhysicsWorld::new())));
                     let mut world = world.borrow_mut();
                     world.set_gravity(*gravity);
-                    if !world.states().iter().any(|body| body.name == *id) { world.add_box(id, [0.0;3], [0.5;3], true); }
-                    o.properties.insert("physics.gravity".into(), serde_json::json!(gravity));
+                    if !world.states().iter().any(|body| body.name == *id) {
+                        world.add_box(id, [0.0; 3], [0.5; 3], true);
+                    }
+                    o.properties
+                        .insert("physics.gravity".into(), serde_json::json!(gravity));
                     successes += 1;
                 }
                 BatchAction::Collision { enabled } => {
-                    let world = self.physics.get_or_insert_with(|| Rc::new(RefCell::new(PhysicsWorld::new())));
+                    let world = self
+                        .physics
+                        .get_or_insert_with(|| Rc::new(RefCell::new(PhysicsWorld::new())));
                     let mut world = world.borrow_mut();
-                    if *enabled && !world.states().iter().any(|body| body.name == *id) { world.add_box(id, [0.0;3], [0.5;3], true); }
+                    if *enabled && !world.states().iter().any(|body| body.name == *id) {
+                        world.add_box(id, [0.0; 3], [0.5; 3], true);
+                    }
                     world.set_collision(id, *enabled);
-                    o.properties.insert("physics.collision_enabled".into(), Value::Bool(*enabled));
+                    o.properties
+                        .insert("physics.collision_enabled".into(), Value::Bool(*enabled));
                     successes += 1;
                 }
                 BatchAction::AddCollisionMove { translation }
                     if translation.iter().all(|v| v.is_finite()) =>
                 {
-                    let world = self.physics.get_or_insert_with(|| Rc::new(RefCell::new(PhysicsWorld::new())));
+                    let world = self
+                        .physics
+                        .get_or_insert_with(|| Rc::new(RefCell::new(PhysicsWorld::new())));
                     let mut world = world.borrow_mut();
-                    if !world.states().iter().any(|body| body.name == *id) { world.add_box(id, [0.0;3], [0.5;3], true); }
+                    if !world.states().iter().any(|body| body.name == *id) {
+                        world.add_box(id, [0.0; 3], [0.5; 3], true);
+                    }
                     world.move_body(id, *translation);
                     let current = o
                         .properties
@@ -507,7 +556,9 @@ impl SceneApi {
             self.objects = snapshot;
             if let Some(previous) = self.physics_undo.pop() {
                 if let Some(checkpoint) = previous {
-                    if let Some(world) = &self.physics { world.borrow_mut().restore(&checkpoint); }
+                    if let Some(world) = &self.physics {
+                        world.borrow_mut().restore(&checkpoint);
+                    }
                 } else {
                     self.physics = None;
                 }

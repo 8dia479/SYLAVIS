@@ -90,7 +90,9 @@ impl PhysicsWorld {
         let handle = self.bodies.insert(body);
         let collider =
             ColliderBuilder::cuboid(half_extents[0], half_extents[1], half_extents[2]).build();
-        let collider_handle = self.colliders.insert_with_parent(collider, handle, &mut self.bodies);
+        let collider_handle = self
+            .colliders
+            .insert_with_parent(collider, handle, &mut self.bodies);
         self.collider_handles.insert(name.clone(), collider_handle);
         self.handles.insert(name, handle);
         true
@@ -112,15 +114,31 @@ impl PhysicsWorld {
             .is_some()
     }
     pub fn set_collision(&mut self, name: &str, enabled: bool) -> bool {
-        let Some(handle)=self.collider_handles.get(name) else { return false; };
-        let Some(collider)=self.colliders.get_mut(*handle) else { return false; };
-        collider.set_enabled(enabled); true
+        let Some(handle) = self.collider_handles.get(name) else {
+            return false;
+        };
+        let Some(collider) = self.colliders.get_mut(*handle) else {
+            return false;
+        };
+        collider.set_enabled(enabled);
+        true
     }
-    pub fn move_body(&mut self, name: &str, delta: [f32;3]) -> bool {
-        if delta.iter().any(|v| !v.is_finite()) { return false; }
-        let Some(handle)=self.handles.get(name) else { return false; };
-        let Some(body)=self.bodies.get_mut(*handle) else { return false; };
-        let p=body.translation(); body.set_translation(vector![p.x+delta[0],p.y+delta[1],p.z+delta[2]],true); true
+    pub fn move_body(&mut self, name: &str, delta: [f32; 3]) -> bool {
+        if delta.iter().any(|v| !v.is_finite()) {
+            return false;
+        }
+        let Some(handle) = self.handles.get(name) else {
+            return false;
+        };
+        let Some(body) = self.bodies.get_mut(*handle) else {
+            return false;
+        };
+        let p = body.translation();
+        body.set_translation(
+            vector![p.x + delta[0], p.y + delta[1], p.z + delta[2]],
+            true,
+        );
+        true
     }
     pub fn set_gravity(&mut self, gravity: [f32; 3]) -> bool {
         if gravity.iter().any(|v| !v.is_finite()) {

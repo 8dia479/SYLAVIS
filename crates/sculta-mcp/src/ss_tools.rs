@@ -80,21 +80,56 @@ pub fn handle(
             .map_err(|e| format!("ERR: encode failures: {e}"))
         }
         "ss_physics" => {
-            let command=args.get("command").and_then(Value::as_str).ok_or("ERR: command is required")?;
+            let command = args
+                .get("command")
+                .and_then(Value::as_str)
+                .ok_or("ERR: command is required")?;
             match command {
-                "enable" => { api.physics_enable(); Ok("OK physics enabled".into()) }
-                "step" => {
-                    let steps=args.get("steps").and_then(Value::as_u64).ok_or("ERR: steps must be a nonnegative integer")?.clamp(1,10_000) as u32;
-                    let deterministic=args.get("deterministic").and_then(Value::as_bool).unwrap_or(true);
-                    if !api.physics_step(steps,deterministic) { return Err("ERR: physics is not initialized; call enable or apply a physics batch action".into()); }
-                    serde_json::to_string(&api.physics_stats()).map_err(|e|format!("ERR: encode physics stats: {e}"))
+                "enable" => {
+                    api.physics_enable();
+                    Ok("OK physics enabled".into())
                 }
-                "checkpoint" => { let name=args.get("name").and_then(Value::as_str).ok_or("ERR: checkpoint name is required")?;
-                    if api.physics_checkpoint(name) { Ok(format!("OK checkpoint {name}")) } else { Err("ERR: physics is not initialized".into()) } }
-                "restore" => { let name=args.get("name").and_then(Value::as_str).ok_or("ERR: checkpoint name is required")?;
-                    if api.physics_restore(name) { Ok(format!("OK restored {name}")) } else { Err("ERR: checkpoint missing or body set changed".into()) } }
-                "stats" => serde_json::to_string(&api.physics_stats()).map_err(|e|format!("ERR: encode physics stats: {e}")),
-                _ => Err("ERR: command must be enable, step, checkpoint, restore, or stats".into())
+                "step" => {
+                    let steps = args
+                        .get("steps")
+                        .and_then(Value::as_u64)
+                        .ok_or("ERR: steps must be a nonnegative integer")?
+                        .clamp(1, 10_000) as u32;
+                    let deterministic = args
+                        .get("deterministic")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(true);
+                    if !api.physics_step(steps, deterministic) {
+                        return Err("ERR: physics is not initialized; call enable or apply a physics batch action".into());
+                    }
+                    serde_json::to_string(&api.physics_stats())
+                        .map_err(|e| format!("ERR: encode physics stats: {e}"))
+                }
+                "checkpoint" => {
+                    let name = args
+                        .get("name")
+                        .and_then(Value::as_str)
+                        .ok_or("ERR: checkpoint name is required")?;
+                    if api.physics_checkpoint(name) {
+                        Ok(format!("OK checkpoint {name}"))
+                    } else {
+                        Err("ERR: physics is not initialized".into())
+                    }
+                }
+                "restore" => {
+                    let name = args
+                        .get("name")
+                        .and_then(Value::as_str)
+                        .ok_or("ERR: checkpoint name is required")?;
+                    if api.physics_restore(name) {
+                        Ok(format!("OK restored {name}"))
+                    } else {
+                        Err("ERR: checkpoint missing or body set changed".into())
+                    }
+                }
+                "stats" => serde_json::to_string(&api.physics_stats())
+                    .map_err(|e| format!("ERR: encode physics stats: {e}")),
+                _ => Err("ERR: command must be enable, step, checkpoint, restore, or stats".into()),
             }
         }
         "ss_undo" => {
