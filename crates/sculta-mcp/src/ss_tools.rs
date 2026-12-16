@@ -83,13 +83,15 @@ pub fn handle(
     }
 }
 
-
 pub fn synchronize_from_scene(api: &mut SceneApi, scene: &Scene) -> (usize, bool) {
     let records = scene
         .part_names()
         .into_iter()
         .map(|part_name| {
-            let existing = api.objects().values().find(|record| record.name == part_name);
+            let existing = api
+                .objects()
+                .values()
+                .find(|record| record.name == part_name);
             ObjectRecord {
                 id: existing
                     .map(|record| record.id.clone())
