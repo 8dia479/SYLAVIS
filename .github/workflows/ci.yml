@@ -66,6 +66,10 @@ jobs:
             cargo test --locked -p ss-scene-api --test physics_batch -- --nocapture 2>&1 | tee -a /tmp/physics-tests.log
             result=${PIPESTATUS[0]}
           fi
+          if [ "$result" -eq 0 ]; then
+            cargo test --locked -p sculta-mcp ss_physics_mcp_activation_step_checkpoint_and_stats -- --nocapture 2>&1 | tee -a /tmp/physics-tests.log
+            result=${PIPESTATUS[0]}
+          fi
           result=${PIPESTATUS[0]}
           if [ "$result" -ne 0 ]; then
             { echo '### Physics test diagnostics'; echo '```text'; tail -n 100 /tmp/physics-tests.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
@@ -78,7 +82,11 @@ jobs:
           fi
           exit "$result"
       - name: Drop benchmark on standard 2-vCPU GitHub-hosted runner
-        run: cargo test --release --locked -p ss-physics microbenchmark_drop_1000 -- --ignored --nocapture
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo test --release --locked -p ss-physics microbenchmark_drop_1000 -- --ignored --nocapture 2>&1 | tee /tmp/physics-bench.log
+          grep 'SS Physics Drop benchmark' /tmp/physics-bench.log >> "$GITHUB_STEP_SUMMARY"
 
   rust-validation:
     name: Rust validation (${{ matrix.rust }})
@@ -132,9 +140,7 @@ jobs:
           text = re.sub(r'\x1b\[[0-9;]*[A-Za-z]', '', text)
           lines = text.splitlines()
           selected = [line for line in lines if re.search(r'FAILED|panicked|assertion|error(?:\[[^]]+\])?:|test result: FAILED|failures:|--> .*\.rs:', line, re.I)]
-          if not selected:
-              selected = lines[-100:]
-          for line in selected[-100:]:
+          for line in selected[:30] + lines[-30:]:
               print(line[:220])
           PY
           while IFS= read -r line; do echo "::error title=RUST_TEST_FAILURE::${line}"; done < /tmp/rust-test-failures.txt
