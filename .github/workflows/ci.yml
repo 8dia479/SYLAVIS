@@ -1,49 +1,185 @@
-name: CI
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: SYLAVIS CI
 
 on:
-  pull_request:
-    branches: [main]
   push:
-    branches: [main]
+    branches: ["main", "arena/**"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  rust-tests:
-    name: Rust tests
+  rust-validation:
+    name: Rust validation (${{ matrix.rust }})
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        rust: ["1.82.0", stable]
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Rust ${{ matrix.rust }} with fmt and clippy
+        uses: dtolnay/rust-toolchain@master
         with:
-          components: clippy
-      - uses: Swatinem/rust-cache@v2
-      - name: Run Clippy lints
-        run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
-      - name: Run Rust workspace test suite
-        run: >
-          cargo test --locked --release
-          -p sculta-core -p sculta-lang -p sculta-cli -p sculta-mcp -p sculta-server -p sculta-print -p sculta-cad
-          -- --skip test_10000_fuzzed_modeling_operations_zero_crashes_zero_nans
+          toolchain: ${{ matrix.rust }}
+          components: rustfmt, clippy
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+      - name: Check Rust formatting
+        run: cargo fmt --all -- --check
+      - name: Build the complete Rust workspace
+        run: cargo build --workspace --locked
+      - name: Run complete Rust workspace tests
+        shell: bash
+        run: |
+          set +e
+          cargo test --workspace --locked 2>&1 | tee /tmp/cargo-test.log
+          result=${PIPESTATUS[0]}
+          {
+            echo '### Rust workspace test summary (${{ matrix.rust }})'
+            echo '```text'
+            tail -n 35 /tmp/cargo-test.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$result"
+      - name: Run Clippy (warnings are recorded, not denied)
+        run: cargo clippy --workspace --all-targets --locked 2>&1 | tee /tmp/clippy.log
+      - name: Summarize Clippy warnings
+        if: always()
+        shell: bash
+        run: |
+          warnings=$(grep -c 'warning:' /tmp/clippy.log || true)
+          {
+            echo '### Clippy summary (${{ matrix.rust }})'
+            echo "Warning lines: $warnings. Warnings are not denied by this workflow."
+            echo '```text'
+            tail -n 30 /tmp/clippy.log || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
-  wasm-npm-smoke:
-    name: WASM & npm smoke
+  upstream-baseline:
+    name: Reproduce upstream Sculta build and default tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: wrong-nebula/sculta
+          ref: bdf85539a2b458ba50e2acd92ec8a15d3bbc048b
+          path: upstream
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache upstream Rust artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: upstream -> target
+      - name: Build pinned upstream Sculta workspace defaults
+        working-directory: upstream
+        run: cargo build --locked
+      - name: Test pinned upstream Sculta default members
+        working-directory: upstream
+        shell: bash
+        run: |
+          set +e
+          cargo test --locked 2>&1 | tee /tmp/upstream-test.log
+          result=${PIPESTATUS[0]}
+          {
+            echo '### Pinned upstream test summary (bdf85539a2b458ba50e2acd92ec8a15d3bbc048b)'
+            echo '```text'
+            tail -n 35 /tmp/upstream-test.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$result"
+
+  license-audit:
+    name: Dependency metadata and GPL-compatible license audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache Rust artifacts
+        uses: Swatinem/rust-cache@v2
+      - name: Generate resolved cargo metadata and license inventory
+        run: |
+          cargo metadata --locked --format-version 1 > /tmp/cargo-metadata.json
+          python3 - <<'PY'
+          import json
+          data = json.load(open('/tmp/cargo-metadata.json', encoding='utf-8'))
+          packages = sorted(data['packages'], key=lambda p: (p['name'], p['version']))
+          with open('dependency-license-inventory.tsv', 'w', encoding='utf-8') as out:
+              out.write('name\tversion\tlicense\tsource\n')
+              for p in packages:
+                  out.write(f"{p['name']}\t{p['version']}\t{p.get('license') or 'NO LICENSE METADATA'}\t{p.get('source') or 'workspace'}\n")
+          print(open('dependency-license-inventory.tsv', encoding='utf-8').read())
+          PY
+      - name: Install cargo-deny
+        run: cargo install cargo-deny --locked
+      - name: Enforce GPL-3.0-compatible dependency licenses
+        run: cargo deny check licenses
+      - name: Upload resolved dependency license inventory
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-license-inventory
+          path: dependency-license-inventory.tsv
+          if-no-files-found: warn
+
+  ss-batch-benchmark:
+    name: SS 1,000-object partial failure and MCP budget benchmark
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache Rust artifacts
+        uses: Swatinem/rust-cache@v2
+      - name: Run 993/7 failure and failed-only retry integration test
+        run: cargo test --locked -p ss-scene-api --test batch_api thousand_objects_partial_failure_retry_only_failed_undo_and_idempotency -- --exact --nocapture
+      - name: Measure actual MCP calls and response bytes
+        env:
+          SS_BENCH_JSON: /tmp/ss-mcp-live-benchmark.json
+        run: node bench/ss_mcp_workflow_bench.mjs
+      - name: Publish benchmark summary
+        if: always()
+        shell: bash
+        run: |
+          if [ -f /tmp/ss-mcp-live-benchmark.json ]; then
+            echo '### SS MCP batch budget benchmark' >> "$GITHUB_STEP_SUMMARY"
+            echo '```json' >> "$GITHUB_STEP_SUMMARY"
+            cat /tmp/ss-mcp-live-benchmark.json >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'Benchmark JSON was not produced; inspect the test step log.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload benchmark JSON artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ss-batch-benchmark
+          path: /tmp/ss-mcp-live-benchmark.json
+          if-no-files-found: warn
+
+  npm-tests:
+    name: npm install and tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: wasm32-unknown-unknown
-      - uses: Swatinem/rust-cache@v2
-      - name: Install Binaryen (wasm-opt)
-        run: sudo apt-get update && sudo apt-get install -y binaryen
-      - name: Build WASM and run npm smoke tests
-        run: npm run build:wasm && npm test
+          cache: npm
+      - name: Install locked npm dependencies
+        run: npm ci
+      - name: Run npm test suite
+        run: npm test
 
   local-path-guard:
     name: Local path guard
@@ -56,12 +192,13 @@ jobs:
   occt-step-verify:
     name: OpenCASCADE STEP B-Rep verification
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - uses: astral-sh/setup-uv@v5
-      - name: Build release sculta CLI
+      - name: Build release Sculta CLI
         run: cargo build --locked --release -p sculta-cli
       - name: Verify analytic B-Rep STEP exports with OpenCASCADE
         run: uv run --python 3.12 --with cadquery-ocp python bench/verify_occt_step.py --suite

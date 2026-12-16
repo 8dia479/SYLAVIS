@@ -18,7 +18,7 @@ fn thousand_objects_partial_failure_retry_only_failed_undo_and_idempotency() {
     let first=api.apply(BatchRequest { operation_id:"batch-1".into(), idempotency_key:Some("key-1".into()), retry_of:None, dry_run:false, select:selector(), action:BatchAction::ApplyPreset { preset:"ASPHALT_WET_OLD".into(), overrides:BTreeMap::from([("roughness".into(),json!(0.68))]) } });
     assert_eq!((first.matched,first.succeeded,first.failed),(1000,993,7));
     assert_eq!(first.failures.len(),7,"small failure sets return actionable IDs/codes inline");
-    let cursor=first.cursor.expect("failure cursor");
+    let cursor=first.cursor.clone().expect("failure cursor");
     let failures=api.failure_page(&cursor,0,100);
     assert_eq!(failures.len(),7); assert!(failures.iter().all(|f|f.code=="OBJECT_LOCKED"));
     let failed_ids=failures.into_iter().map(|f|f.object_id).collect::<Vec<_>>();
@@ -31,11 +31,6 @@ fn thousand_objects_partial_failure_retry_only_failed_undo_and_idempotency() {
     let retry=api.apply(BatchRequest { operation_id:"batch-1-retry".into(), idempotency_key:Some("key-retry".into()), retry_of:Some("batch-1".into()), dry_run:false, select:retry_sel, action:BatchAction::ApplyPreset { preset:"ASPHALT_WET_OLD".into(), overrides:BTreeMap::new() } });
     assert_eq!((retry.matched,retry.succeeded,retry.failed),(7,7,0));
     assert_eq!(retry.object_ids.len(),7);
-    let response_bytes = serde_json::to_vec(&first).unwrap().len()
-        + serde_json::to_vec(&api.failure_page(&cursor,0,100)).unwrap().len()
-        + serde_json::to_vec(&retry).unwrap().len();
-    // Three tool calls, independent of object count; bytes/4 is only a rough token proxy.
-    println!("SS_MCP_BENCH objects=1000 calls=3 response_json_bytes={response_bytes} rough_tokens={}", (response_bytes + 3) / 4);
     let replay=api.apply(BatchRequest { operation_id:"different-name".into(), idempotency_key:Some("key-retry".into()), retry_of:None, dry_run:false, select:Selector::default(), action:BatchAction::AddTag { tag:"wrong".into() } });
     assert!(replay.replayed); assert_eq!(replay.succeeded,7);
     assert!(api.undo());
