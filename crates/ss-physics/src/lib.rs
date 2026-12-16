@@ -164,6 +164,7 @@ impl PhysicsWorld {
                 &mut self.impulse_joints,
                 &mut self.multibody_joints,
                 &mut self.ccd,
+                None,
                 &(),
                 &(),
             );
@@ -233,7 +234,6 @@ impl PhysicsWorld {
             contact_pairs: self
                 .narrow_phase
                 .contact_pairs()
-                .iter()
                 .filter(|p| p.has_any_active_contact)
                 .count(),
         }
