@@ -1,0 +1,16 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+
+# SYLAVIS notices
+
+SYLAVIS (SS) is a fork of Sculta, originally published at https://github.com/wrong-nebula/sculta.
+The Sculta code in this repository remains licensed under GNU GPL version 3 or any later version
+(GPL-3.0-or-later). Preserve the upstream LICENSE, copyright notices, and applicable source-file
+headers when redistributing this work.
+
+Original project/copyright attribution: wrong-nebula / Sculta contributors; see the original
+Sculta repository and per-file notices for the applicable copyright holders. This attribution does
+not replace any copyright notice in the upstream source.
+
+SYLAVIS changes are modifications to that upstream codebase and are distributed under
+GPL-3.0-or-later. Modified upstream files must be marked as changed in accordance with GPLv3.
+See LICENSE and docs/licensing/ for licensing details and dependency notices.
