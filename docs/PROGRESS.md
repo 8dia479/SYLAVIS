@@ -5,6 +5,7 @@
 - **Recorded:** 2026-12-16 UTC
 - **Branch:** `arena/648d166b-sylavis`
 - **Phase:** Phase 0/1 in progress; GitHub Actions is the required Rust verification source; no completion claims
+- **Latest Actions:** [run 49781258266](https://github.com/8dia479/SYLAVIS/actions/runs/49781258266), commit `78ed90b6fa18d88d61222fff8e92369bcae02982`
 - **Upstream base:** Sculta `bdf85539a2b458ba50e2acd92ec8a15d3bbc048b`
 
 ## Completed
@@ -20,7 +21,8 @@
 - `npm test`: passed twice; WASM Boolean policy, npm smoke/API/CLI/MCP tests, and documentation recipe checks passed.
 - `node --check bench/ss_mcp_workflow_bench.mjs`: passed.
 - `git diff --check`: passed for the CI/benchmark working tree.
-- CI workflow configured; first Actions run is pending push. No Actions run ID/link exists yet.
+- CI workflow pushed and Actions run 49781258266 executed. Upstream build/default tests, license audit, 993/7 test + live MCP benchmark, npm tests, local path guard and OCCT job passed.
+- Rust validation (1.82.0 and stable) failed at `Check Rust formatting`; build/test/clippy steps were skipped. Run logs redirect to a host unavailable to this sandbox, so CI now exports rustfmt patches and audit/benchmark results as GitHub check annotations for retrieval through the GitHub API.
 - Rust integration and MCP tests remain unverified locally; they are scheduled in the GitHub Actions workflow.
 
 ## Test results
@@ -42,10 +44,10 @@
 
 ## Next work
 
-1. Push the CI workflow and check whether GitHub Actions starts successfully; record the run URL/ID.
-2. Fix workflow or source failures from Actions, one verified commit/push at a time; stop if license audit reports GPL incompatibility.
-3. Complete live Scene synchronization and shared undo integration, then rerun 1,000-object, MCP, and regression tests in Actions.
-4. Record actual MCP calls, response bytes/token estimate, metadata license inventory and all job results before any completion claim.
+1. Retrieve rustfmt diffs, format changed Rust files, then push and rerun Actions.
+2. Use the next run to surface actual benchmark JSON and full resolved dependency license inventory as GitHub annotations; update the audit record.
+3. Fix any subsequent compile/test failures from Actions; upstream baseline and first license run passed, with no detected GPL incompatibility.
+4. Complete live Scene synchronization and shared undo integration, then rerun all validation jobs before any Phase 1 completion claim.
 
 ## Last commit
 

@@ -31,7 +31,20 @@ jobs:
       - name: Cache Rust build artifacts
         uses: Swatinem/rust-cache@v2
       - name: Check Rust formatting
+        id: rustfmt_check
         run: cargo fmt --all -- --check
+      - name: Export rustfmt diff through GitHub annotations when formatting fails
+        if: always() && steps.rustfmt_check.outcome == 'failure'
+        run: |
+          cargo fmt --all
+          python3 - <<'PY'
+          import base64, subprocess
+          paths = subprocess.check_output(['git', 'diff', '--name-only', '--', '*.rs'], text=True).splitlines()
+          for path in paths:
+              patch = subprocess.check_output(['git', 'diff', '--', path])
+              encoded = base64.b64encode(patch).decode('ascii')
+              print(f'::notice file={path},title=rustfmt diff (base64)::RUSTFMT_DIFF_B64={encoded}')
+          PY
       - name: Build the complete Rust workspace
         run: cargo build --workspace --locked
       - name: Run complete Rust workspace tests
@@ -115,8 +128,11 @@ jobs:
           packages = sorted(data['packages'], key=lambda p: (p['name'], p['version']))
           with open('dependency-license-inventory.tsv', 'w', encoding='utf-8') as out:
               out.write('name\tversion\tlicense\tsource\n')
-              for p in packages:
-                  out.write(f"{p['name']}\t{p['version']}\t{p.get('license') or 'NO LICENSE METADATA'}\t{p.get('source') or 'workspace'}\n")
+          for p in packages:
+              license_id = p.get('license') or 'NO LICENSE METADATA'
+              source = p.get('source') or 'workspace'
+              out.write(f"{p['name']}\t{p['version']}\t{license_id}\t{source}\n")
+              print(f"::notice title=dependency-license::{p['name']} {p['version']} | {license_id} | {source}")
           print(open('dependency-license-inventory.tsv', encoding='utf-8').read())
           PY
       - name: Install cargo-deny
@@ -156,6 +172,8 @@ jobs:
             echo '```json' >> "$GITHUB_STEP_SUMMARY"
             cat /tmp/ss-mcp-live-benchmark.json >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
+            compact=$(tr -d '\n' < /tmp/ss-mcp-live-benchmark.json)
+            echo "::notice title=SS_MCP_BENCH::${compact}"
           else
             echo 'Benchmark JSON was not produced; inspect the test step log.' >> "$GITHUB_STEP_SUMMARY"
           fi
