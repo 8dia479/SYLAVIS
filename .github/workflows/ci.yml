@@ -57,7 +57,20 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Verify optional physics remains dormant until explicit construction
-        run: cargo test --locked -p ss-physics --lib
+        shell: bash
+        run: |
+          set +e
+          cargo test --locked -p ss-physics --lib -- --nocapture 2>&1 | tee /tmp/physics-tests.log
+          result=${PIPESTATUS[0]}
+          if [ "$result" -eq 0 ]; then
+            cargo test --locked -p ss-scene-api --test physics_batch -- --nocapture 2>&1 | tee -a /tmp/physics-tests.log
+            result=${PIPESTATUS[0]}
+          fi
+          result=${PIPESTATUS[0]}
+          if [ "$result" -ne 0 ]; then
+            { echo '### Physics test diagnostics'; echo '```text'; tail -n 100 /tmp/physics-tests.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$result"
       - name: Drop benchmark on standard 2-vCPU GitHub-hosted runner
         run: cargo test --release --locked -p ss-physics microbenchmark_drop_1000 -- --ignored --nocapture
 
@@ -79,7 +92,15 @@ jobs:
       - name: Cache Rust build artifacts
         uses: Swatinem/rust-cache@v2
       - name: Build the complete Rust workspace
-        run: cargo build --workspace --locked
+        shell: bash
+        run: |
+          set +e
+          cargo build --workspace --locked 2>&1 | tee /tmp/build.log
+          result=${PIPESTATUS[0]}
+          if [ "$result" -ne 0 ]; then
+            { echo '### Rust build diagnostics'; echo '```text'; tail -n 100 /tmp/build.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$result"
       - name: Run complete Rust workspace tests
         shell: bash
         run: |
