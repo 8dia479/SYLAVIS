@@ -36,7 +36,8 @@ pub fn handle(
                         .collect::<Result<BTreeSet<_>, _>>()
                 })
                 .transpose()?;
-            let (count, changed) = synchronize_from_scene_with_locks(api, scene, locked_ids.as_ref());
+            let (count, changed) =
+                synchronize_from_scene_with_locks(api, scene, locked_ids.as_ref());
             Ok(format!(
                 "OK synced live Scene parts={count} changed={changed} revision={}",
                 api.revision()
@@ -132,7 +133,11 @@ fn synchronize_from_scene_with_locks(
                     .unwrap_or_else(BTreeMap::new),
                 locked: locked_ids.map_or_else(
                     || existing.is_some_and(|record| record.locked),
-                    |ids| ids.contains(&existing.map_or_else(|| format!("part:{part_name}"), |r| r.id.clone())),
+                    |ids| {
+                        ids.contains(
+                            &existing.map_or_else(|| format!("part:{part_name}"), |r| r.id.clone()),
+                        )
+                    },
                 ),
             }
         })
