@@ -86,7 +86,9 @@ jobs:
         run: |
           set -o pipefail
           cargo test --release --locked -p ss-physics microbenchmark_drop_1000 -- --ignored --nocapture 2>&1 | tee /tmp/physics-bench.log
-          grep 'SS Physics Drop benchmark' /tmp/physics-bench.log >> "$GITHUB_STEP_SUMMARY"
+          benchmark_line=$(grep 'SS Physics Drop benchmark' /tmp/physics-bench.log)
+          echo "$benchmark_line" >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=SS Physics 2-vCPU benchmark::$benchmark_line"
 
   rust-validation:
     name: Rust validation (${{ matrix.rust }})
@@ -125,7 +127,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          cargo test --workspace --locked 2>&1 | tee /tmp/cargo-test.log
+          cargo test --workspace --locked -- --test-threads=1 2>&1 | tee /tmp/cargo-test.log
           result=${PIPESTATUS[0]}
           {
             echo '### Rust workspace test summary (${{ matrix.rust }})'
@@ -140,8 +142,8 @@ jobs:
           text = re.sub(r'\x1b\[[0-9;]*[A-Za-z]', '', text)
           lines = text.splitlines()
           selected = [line for line in lines if re.search(r'FAILED|panicked|assertion|error(?:\[[^]]+\])?:|test result: FAILED|failures:|--> .*\.rs:', line, re.I)]
-          for line in selected[:30] + lines[-30:]:
-              print(line[:220])
+          for line in selected[:25] + lines[-35:]:
+              print(line[:350])
           PY
           while IFS= read -r line; do echo "::error title=RUST_TEST_FAILURE::${line}"; done < /tmp/rust-test-failures.txt
           fi
