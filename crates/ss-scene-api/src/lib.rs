@@ -109,6 +109,9 @@ pub enum BatchAction {
     AddTag {
         tag: String,
     },
+    AddGravity { gravity: [f32; 3] },
+    Collision { enabled: bool },
+    AddCollisionMove { translation: [f32; 3] },
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BatchRequest {
@@ -369,6 +372,20 @@ impl SceneApi {
                 }
                 BatchAction::AddTag { tag } if !tag.trim().is_empty() => {
                     o.tags.insert(tag.clone());
+                    successes += 1;
+                }
+                BatchAction::AddGravity { gravity } if gravity.iter().all(|v| v.is_finite()) => {
+                    o.properties.insert("physics.gravity".into(), serde_json::json!(gravity));
+                    successes += 1;
+                }
+                BatchAction::Collision { enabled } => {
+                    o.properties.insert("physics.collision_enabled".into(), Value::Bool(*enabled));
+                    successes += 1;
+                }
+                BatchAction::AddCollisionMove { translation } if translation.iter().all(|v| v.is_finite()) => {
+                    let current = o.properties.get("physics.translation").and_then(Value::as_array).cloned().unwrap_or_else(|| vec![Value::from(0);3]);
+                    let moved = (0..3).map(|i| current.get(i).and_then(Value::as_f64).unwrap_or(0.0) + translation[i] as f64).collect::<Vec<_>>();
+                    o.properties.insert("physics.translation".into(), serde_json::json!(moved));
                     successes += 1;
                 }
                 _ => failures.push(failure(id, "INVALID_ACTION", false, "FIX_ACTION")),

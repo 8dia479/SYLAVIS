@@ -1,0 +1,12 @@
+[package]
+name = "ss-physics"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+rapier3d = { version = "0.22", default-features = false, features = ["dim3", "f32"] }
+
+[lints]
+workspace = true

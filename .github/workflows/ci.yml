@@ -29,22 +29,37 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
-      - name: Format SS-authored Rust sources
+      - name: Resolve workspace lockfile and format SS-authored Rust sources
         run: |
+          cargo metadata --format-version 1 > /dev/null
           cargo fmt --manifest-path crates/ss-scene-api/Cargo.toml
+          cargo fmt --manifest-path crates/ss-physics/Cargo.toml
           rustfmt --edition 2021 crates/sculta-mcp/src/ss_tools.rs
       - name: Commit and push formatter changes
         shell: bash
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add crates/ss-scene-api crates/sculta-mcp/src/ss_tools.rs
+          git add Cargo.lock crates/ss-scene-api crates/ss-physics crates/sculta-mcp/src/ss_tools.rs
           if git diff --cached --quiet; then
             echo "No formatting changes needed."
             exit 0
           fi
           git commit -m "SS CI: apply rustfmt to authored Rust sources"
           git push origin "${GITHUB_HEAD_REF:-${GITHUB_REF_NAME}}"
+
+  ss-physics-drop:
+    name: SS Physics Drop tests and 2-vCPU benchmark
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Verify optional physics remains dormant until explicit construction
+        run: cargo test --locked -p ss-physics --lib
+      - name: Drop benchmark on standard 2-vCPU GitHub-hosted runner
+        run: cargo test --release --locked -p ss-physics microbenchmark_drop_1000 -- --ignored --nocapture
 
   rust-validation:
     name: Rust validation (${{ matrix.rust }})
