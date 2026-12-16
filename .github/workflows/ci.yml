@@ -47,7 +47,10 @@ jobs:
           for path in paths:
               patch = subprocess.check_output(['git', 'diff', '--', path])
               encoded = base64.b64encode(gzip.compress(patch, mtime=0)).decode('ascii')
-              print(f'::notice file={path},title=RUSTFMT_GZIP_B64::{encoded}')
+              chunks = [encoded[i:i+1800] for i in range(0, len(encoded), 1800)]
+              for index, chunk in enumerate(chunks, 1):
+                  title = f'RUSTFMT_{path.replace("/", "_")}_{index}_OF_{len(chunks)}'
+                  print(f'::notice file={path},title={title}::RUSTFMT_GZIP_B64={chunk}')
           PY
       - name: Build the complete Rust workspace
         run: cargo build --workspace --locked
@@ -140,11 +143,11 @@ jobs:
           packages = sorted(data['packages'], key=lambda p: (p['name'], p['version']))
           with open('dependency-license-inventory.tsv', 'w', encoding='utf-8') as out:
               out.write('name\tversion\tlicense\tsource\n')
-          for p in packages:
-              license_id = p.get('license') or 'NO LICENSE METADATA'
-              source = p.get('source') or 'workspace'
-              out.write(f"{p['name']}\t{p['version']}\t{license_id}\t{source}\n")
-              print(f"::notice title=dependency-license::{p['name']} {p['version']} | {license_id} | {source}")
+              for p in packages:
+                  license_id = p.get('license') or 'NO LICENSE METADATA'
+                  source = p.get('source') or 'workspace'
+                  out.write(f"{p['name']}\t{p['version']}\t{license_id}\t{source}\n")
+                  print(f"::notice title=dependency-license::{p['name']} {p['version']} | {license_id} | {source}")
           print(open('dependency-license-inventory.tsv', encoding='utf-8').read())
           PY
       - name: Install cargo-deny

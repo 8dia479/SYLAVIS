@@ -12,9 +12,11 @@ package metadata. No GPL-incompatible dependency has been identified. GitHub Act
 `cargo metadata --locked --format-version 1` and `cargo deny check licenses`. The resolved package
 inventory was uploaded as an artifact, but this sandbox cannot fetch GitHub's external artifact
 storage host; a subsequent attempt to print the inventory in check annotations was interrupted by a
-metadata-step failure in run [49781981083](https://github.com/8dia479/SYLAVIS/actions/runs/49781981083).
-The machine-readable dependency inventory must still be copied into this report before the audit is
-considered fully documented. The audit is therefore **passing in CI but documentation-incomplete**.
+metadata-reporting failure in run [49782870177](https://github.com/8dia479/SYLAVIS/actions/runs/49782870177).
+The latter was a Python loop/file-scope bug after Cargo metadata generation, not evidence of a license
+conflict. `cargo deny` was skipped in that run. The machine-readable dependency inventory must still
+be copied into this report before the audit is considered fully documented. The audit is therefore
+**passed in run 49781258266 but not re-verified/documented on the latest revision**.
 
 | Dependency set | Declared / observed license | Relationship | Result |
 |---|---|---|---|

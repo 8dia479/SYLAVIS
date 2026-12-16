@@ -5,7 +5,7 @@
 - **Recorded:** 2026-12-16 UTC
 - **Branch:** `arena/648d166b-sylavis`
 - **Phase:** Phase 0/1 in progress; GitHub Actions is the required Rust verification source; no completion claims
-- **Latest Actions:** [run 49781981083](https://github.com/8dia479/SYLAVIS/actions/runs/49781981083), commit `b01e2705d3992992e3ee45655b2827d6942016ee`
+- **Latest Actions:** [run 49782870177](https://github.com/8dia479/SYLAVIS/actions/runs/49782870177), commit `06204982e66f9df01ec9b5c5685dc48e8bdc0c26`
 - **Upstream base:** Sculta `bdf85539a2b458ba50e2acd92ec8a15d3bbc048b`
 
 ## Completed
@@ -24,7 +24,8 @@
 - CI runs 49781258266 and 49781981083 executed. Pinned upstream build/default tests passed in both. 993/7 integration + live MCP benchmark, npm, local path guard and OCCT jobs passed in run 49781981083.
 - Benchmark measured by actual stdio MCP process: 1,000 targets; 993 success/7 failed; retry 7/7; 5 MCP tool calls including initial/remediation sync; 3,142 JSON-RPC response bytes; rough estimate 786 tokens (bytes/4, not tokenizer-exact).
 - First full-workspace `cargo fmt --all -- --check` failed in both Rust versions on existing upstream files (e.g. Sculta CAD/CLI). To avoid mass unrelated upstream formatting changes, CI now checks the SYLAVIS API crate and the modified MCP crate specifically.
-- Run 49781981083 license metadata step failed before `cargo deny`; first run's dependency audit passed. Exact metadata failure remains unknown because Actions logs redirect to a restricted artifact host. A diagnostic annotation is being added for the next run.
+- Run 49782870177: targeted format checks still failed for the SS API and modified MCP Rust files. Rustfmt candidate diffs were emitted as annotations; the encoded `ss-scene-api` test diff was recovered and applied locally. The `ss-scene-api/src/lib.rs` and MCP patches were truncated by GitHub's annotation size limit; the next workflow now splits compressed patches into smaller annotations.
+- The same run's `cargo metadata` command completed, but the inventory Python step failed because its loop wrote after the file context closed. This is a CI script bug (not a license rejection); indentation and diagnostics are fixed for the next run. `cargo deny` has not yet run on this specific revision.
 - Rust integration and MCP tests remain unverified locally; they are scheduled in the GitHub Actions workflow.
 
 ## Test results

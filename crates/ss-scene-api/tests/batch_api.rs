@@ -3,55 +3,163 @@ use serde_json::json;
 use ss_scene_api::{BatchAction, BatchRequest, ObjectRecord, SceneApi, Selector};
 use std::collections::{BTreeMap, BTreeSet};
 fn obj(i: usize) -> ObjectRecord {
-    ObjectRecord { id:format!("obj-{i:04}"), name:format!("Road_{i:04}"), group:Some("roads".into()),
-        tags:BTreeSet::from(["road".into(),"needs_material".into()]), object_type:"MESH".into(),
-        properties:BTreeMap::new(), locked:i>=993 }
+    ObjectRecord {
+        id: format!("obj-{i:04}"),
+        name: format!("Road_{i:04}"),
+        group: Some("roads".into()),
+        tags: BTreeSet::from(["road".into(), "needs_material".into()]),
+        object_type: "MESH".into(),
+        properties: BTreeMap::new(),
+        locked: i >= 993,
+    }
 }
-fn selector() -> Selector { Selector { group:Some("roads".into()), tags:vec!["needs_material".into()], name_pattern:Some("Road_*".into()), object_type:Some("MESH".into()), ..Default::default() } }
+fn selector() -> Selector {
+    Selector {
+        group: Some("roads".into()),
+        tags: vec!["needs_material".into()],
+        name_pattern: Some("Road_*".into()),
+        object_type: Some("MESH".into()),
+        ..Default::default()
+    }
+}
 #[test]
 fn thousand_objects_partial_failure_retry_only_failed_undo_and_idempotency() {
-    let mut api=SceneApi::default();
-    for i in 0..1000 { api.upsert(obj(i)); }
-    let rev=api.revision();
-    let dry=api.apply(BatchRequest { operation_id:"preview".into(), idempotency_key:None, retry_of:None, dry_run:true, select:selector(), action:BatchAction::ApplyPreset { preset:"ASPHALT_WET_OLD".into(), overrides:BTreeMap::new() } });
-    assert_eq!(dry.matched,1000); assert_eq!(api.revision(),rev);
-    let first=api.apply(BatchRequest { operation_id:"batch-1".into(), idempotency_key:Some("key-1".into()), retry_of:None, dry_run:false, select:selector(), action:BatchAction::ApplyPreset { preset:"ASPHALT_WET_OLD".into(), overrides:BTreeMap::from([("roughness".into(),json!(0.68))]) } });
-    assert_eq!((first.matched,first.succeeded,first.failed),(1000,993,7));
-    assert_eq!(first.failures.len(),7,"small failure sets return actionable IDs/codes inline");
-    let cursor=first.cursor.clone().expect("failure cursor");
-    let failures=api.failure_page(&cursor,0,100);
-    assert_eq!(failures.len(),7); assert!(failures.iter().all(|f|f.code=="OBJECT_LOCKED"));
-    let failed_ids=failures.into_iter().map(|f|f.object_id).collect::<Vec<_>>();
-    // Simulate user remediation; retry precisely those failed IDs.
-    for id in &failed_ids { api.objects().get(id).unwrap(); }
-    let retry_sel=Selector { ids:failed_ids.clone(), ..Default::default() };
-    for id in &failed_ids {
-        let mut o=api.objects().get(id).unwrap().clone(); o.locked=false; api.upsert(o);
+    let mut api = SceneApi::default();
+    for i in 0..1000 {
+        api.upsert(obj(i));
     }
-    let retry=api.apply(BatchRequest { operation_id:"batch-1-retry".into(), idempotency_key:Some("key-retry".into()), retry_of:Some("batch-1".into()), dry_run:false, select:retry_sel, action:BatchAction::ApplyPreset { preset:"ASPHALT_WET_OLD".into(), overrides:BTreeMap::new() } });
-    assert_eq!((retry.matched,retry.succeeded,retry.failed),(7,7,0));
-    assert_eq!(retry.object_ids.len(),7);
-    let replay=api.apply(BatchRequest { operation_id:"different-name".into(), idempotency_key:Some("key-retry".into()), retry_of:None, dry_run:false, select:Selector::default(), action:BatchAction::AddTag { tag:"wrong".into() } });
-    assert!(replay.replayed); assert_eq!(replay.succeeded,7);
+    let rev = api.revision();
+    let dry = api.apply(BatchRequest {
+        operation_id: "preview".into(),
+        idempotency_key: None,
+        retry_of: None,
+        dry_run: true,
+        select: selector(),
+        action: BatchAction::ApplyPreset {
+            preset: "ASPHALT_WET_OLD".into(),
+            overrides: BTreeMap::new(),
+        },
+    });
+    assert_eq!(dry.matched, 1000);
+    assert_eq!(api.revision(), rev);
+    let first = api.apply(BatchRequest {
+        operation_id: "batch-1".into(),
+        idempotency_key: Some("key-1".into()),
+        retry_of: None,
+        dry_run: false,
+        select: selector(),
+        action: BatchAction::ApplyPreset {
+            preset: "ASPHALT_WET_OLD".into(),
+            overrides: BTreeMap::from([("roughness".into(), json!(0.68))]),
+        },
+    });
+    assert_eq!(
+        (first.matched, first.succeeded, first.failed),
+        (1000, 993, 7)
+    );
+    assert_eq!(
+        first.failures.len(),
+        7,
+        "small failure sets return actionable IDs/codes inline"
+    );
+    let cursor = first.cursor.clone().expect("failure cursor");
+    let failures = api.failure_page(&cursor, 0, 100);
+    assert_eq!(failures.len(), 7);
+    assert!(failures.iter().all(|f| f.code == "OBJECT_LOCKED"));
+    let failed_ids = failures
+        .into_iter()
+        .map(|f| f.object_id)
+        .collect::<Vec<_>>();
+    // Simulate user remediation; retry precisely those failed IDs.
+    for id in &failed_ids {
+        api.objects().get(id).unwrap();
+    }
+    let retry_sel = Selector {
+        ids: failed_ids.clone(),
+        ..Default::default()
+    };
+    for id in &failed_ids {
+        let mut o = api.objects().get(id).unwrap().clone();
+        o.locked = false;
+        api.upsert(o);
+    }
+    let retry = api.apply(BatchRequest {
+        operation_id: "batch-1-retry".into(),
+        idempotency_key: Some("key-retry".into()),
+        retry_of: Some("batch-1".into()),
+        dry_run: false,
+        select: retry_sel,
+        action: BatchAction::ApplyPreset {
+            preset: "ASPHALT_WET_OLD".into(),
+            overrides: BTreeMap::new(),
+        },
+    });
+    assert_eq!((retry.matched, retry.succeeded, retry.failed), (7, 7, 0));
+    assert_eq!(retry.object_ids.len(), 7);
+    let replay = api.apply(BatchRequest {
+        operation_id: "different-name".into(),
+        idempotency_key: Some("key-retry".into()),
+        retry_of: None,
+        dry_run: false,
+        select: Selector::default(),
+        action: BatchAction::AddTag {
+            tag: "wrong".into(),
+        },
+    });
+    assert!(replay.replayed);
+    assert_eq!(replay.succeeded, 7);
     assert!(api.undo());
-    assert!(!api.objects().get("obj-0999").unwrap().properties.contains_key("material_preset"));
+    assert!(!api
+        .objects()
+        .get("obj-0999")
+        .unwrap()
+        .properties
+        .contains_key("material_preset"));
 }
 #[test]
 fn retry_source_enforces_failed_target_membership() {
-    let mut api=SceneApi::default();
-    for i in 0..3 { api.upsert(obj(i)); }
-    let first=api.apply(BatchRequest { operation_id:"source".into(), idempotency_key:None, retry_of:None, dry_run:false, select:selector(), action:BatchAction::SetProperty { key:"x".into(), value:json!(1) } });
-    assert_eq!(first.failed,0);
-    let forbidden=api.apply(BatchRequest { operation_id:"bad-retry".into(), idempotency_key:None, retry_of:Some("source".into()), dry_run:false, select:Selector { ids:vec!["obj-0001".into()], ..Default::default() }, action:BatchAction::SetProperty { key:"x".into(), value:json!(2) } });
-    assert_eq!(forbidden.succeeded,0);
-    assert_eq!(forbidden.failures[0].code,"RETRY_TARGET_NOT_FAILED");
-    assert_eq!(api.objects()["obj-0001"].properties["x"],json!(1));
+    let mut api = SceneApi::default();
+    for i in 0..3 {
+        api.upsert(obj(i));
+    }
+    let first = api.apply(BatchRequest {
+        operation_id: "source".into(),
+        idempotency_key: None,
+        retry_of: None,
+        dry_run: false,
+        select: selector(),
+        action: BatchAction::SetProperty {
+            key: "x".into(),
+            value: json!(1),
+        },
+    });
+    assert_eq!(first.failed, 0);
+    let forbidden = api.apply(BatchRequest {
+        operation_id: "bad-retry".into(),
+        idempotency_key: None,
+        retry_of: Some("source".into()),
+        dry_run: false,
+        select: Selector {
+            ids: vec!["obj-0001".into()],
+            ..Default::default()
+        },
+        action: BatchAction::SetProperty {
+            key: "x".into(),
+            value: json!(2),
+        },
+    });
+    assert_eq!(forbidden.succeeded, 0);
+    assert_eq!(forbidden.failures[0].code, "RETRY_TARGET_NOT_FAILED");
+    assert_eq!(api.objects()["obj-0001"].properties["x"], json!(1));
 }
 #[test]
 fn selector_exclusions_and_glob_are_deterministic() {
-    let mut api=SceneApi::default(); api.upsert(obj(1));
-    let mut s=selector(); s.exclude_tags.push("needs_material".into());
+    let mut api = SceneApi::default();
+    api.upsert(obj(1));
+    let mut s = selector();
+    s.exclude_tags.push("needs_material".into());
     assert!(api.select(&s).is_empty());
-    s.exclude_tags.clear(); s.name_pattern=Some("Road_00?1".into());
-    assert_eq!(api.select(&s),vec!["obj-0001"]);
+    s.exclude_tags.clear();
+    s.name_pattern = Some("Road_00?1".into());
+    assert_eq!(api.select(&s), vec!["obj-0001"]);
 }
