@@ -83,7 +83,7 @@ jobs:
           text = open('/tmp/cargo-test.log', encoding='utf-8', errors='replace').read()
           text = re.sub(r'\x1b\[[0-9;]*[A-Za-z]', '', text)
           lines = text.splitlines()
-          selected = [line for line in lines if re.search(r'FAILED|panicked|assertion|error:|test result: FAILED|failures:', line, re.I)]
+          selected = [line for line in lines if re.search(r'FAILED|panicked|assertion|error(?:\[[^]]+\])?:|test result: FAILED|failures:|--> .*\.rs:', line, re.I)]
           if not selected:
               selected = lines[-100:]
           for line in selected[-100:]:

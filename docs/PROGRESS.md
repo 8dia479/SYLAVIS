@@ -5,7 +5,7 @@
 - **Recorded:** 2026-12-16 UTC
 - **Branch:** `arena/648d166b-sylavis`
 - **Phase:** Phase 0/1 in progress; GitHub Actions is the required Rust verification source; no completion claims
-- **Latest Actions:** [run 49788887438](https://github.com/8dia479/SYLAVIS/actions/runs/49788887438), source commit `b4d0f9f4eef4b5ed5fedea87ca7c77f712108344`
+- **Latest Actions:** [run 49789582340](https://github.com/8dia479/SYLAVIS/actions/runs/49789582340), commit `5ff9929c35c50f805018f6ff662463b4ff921496`
 - **Upstream base:** Sculta `bdf85539a2b458ba50e2acd92ec8a15d3bbc048b`
 
 ## Completed
@@ -26,7 +26,7 @@
 - Full-workspace formatting includes inherited Sculta drift. Dedicated formatting is kept separate from Rust build/test/Clippy and limited to SS-authored files, avoiding unrelated upstream rewrites.
 - Run 49782870177 exposed a Python inventory-reporting bug after Cargo metadata generation. It was corrected; run 49783458598 subsequently passed metadata and cargo-deny.
 - Rustfmt diffs show substantial inherited formatting drift in the MCP main file. SS handlers were moved into standalone `ss_tools.rs` so SS-authored Rust can be checked independently.
-- Run 49788887438: formatter, dependency license audit, upstream baseline, npm, path guard, OCCT, and 993/7+MCP benchmark passed. Rust stable full workspace build/test/Clippy all passed. Rust 1.82 build passed, but its full workspace test step still failed without useful filtered diagnostics. CI now falls back to publishing the last 100 sanitized lines when no test failure markers match; the next run will expose the legacy-toolchain failure directly.
+- Run 49788887438: formatter, license audit, upstream baseline, npm, path guard, OCCT, and 993/7+MCP benchmark passed. Rust stable build/test/Clippy all passed; the 1.82 full-workspace test failed. Run 49789582340 confirms stable build/test/Clippy and benchmark remain green. Rust 1.82 fails while compiling `sculta-print` integration test `cli_and_mcp` with two earlier compiler errors; diagnostic annotations captured only Cargo's final summary, not the compiler error details. The next workflow revision broadens compiler error matching to expose those details.
 
 ## Test results
 
