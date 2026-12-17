@@ -141,8 +141,10 @@ jobs:
           text = open('/tmp/cargo-test.log', encoding='utf-8', errors='replace').read()
           text = re.sub(r'\x1b\[[0-9;]*[A-Za-z]', '', text)
           lines = text.splitlines()
-          selected = [line for line in lines if re.search(r'FAILED|panicked|assertion|error(?:\[[^]]+\])?:|test result: FAILED|failures:|--> .*\.rs:', line, re.I)]
-          for line in selected[:25] + lines[-35:]:
+          selected = [line for line in lines if re.search(r'FAILED|panicked|assertion failed|error(?:\[[^]]+\])?:|test result: FAILED|failures:', line, re.I)]
+          if not selected:
+              selected = lines[-12:]
+          for line in selected[-10:]:
               print(line[:350])
           PY
           while IFS= read -r line; do echo "::error title=RUST_TEST_FAILURE::${line}"; done < /tmp/rust-test-failures.txt
