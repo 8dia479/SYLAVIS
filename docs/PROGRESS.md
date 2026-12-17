@@ -7,9 +7,9 @@
 - Phase 3 approved; Phase 4+ remains explicitly out of scope.
 - Decision recorded in `docs/ARCHITECTURE.md`: extend existing CPU rasterizer to preserve compatibility; no third-party render dependency. Prototype implements CPU SuperFast/Fast tiers, explicit GPU-to-CPU fallback, legacy pixel comparison, quality-tier comparisons, physics-pose rendering API and MCP integration test.
 - Actions run [50008035788](https://github.com/8dia479/SYLAVIS/actions/runs/50008035788) passed the full matrix: both Rust toolchains/workspace regressions, physics CI, CPU render reference/preset tests and benchmark, MCP physics-to-render integration, npm, upstream, STEP, and GPL-compatible license audit.
-- Final two-CPU-pinned Actions run [50010162708](https://github.com/8dia479/SYLAVIS/actions/runs/50010162708) passed all jobs; host `nproc=4`, render process pinned to two allowed CPUs (0,1).
+- Final two-CPU-pinned Actions run [50010162708](https://github.com/8dia479/SYLAVIS/actions/runs/50010162708) and final documentation-checkpoint run [50011313967](https://github.com/8dia479/SYLAVIS/actions/runs/50011313967) passed all jobs; host `nproc=4`, benchmark process pinned to exactly two allowed CPUs (0,1).
 - Pinned release measurement: 10 renders at 512×512: Fast 16,864 μs; Super Fast 17,570 μs. RSS Fast 7,408→7,412 KiB; Super Fast 4,052→7,408 KiB. Sequential RSS includes allocator/render-pool warm-up and is not a per-tier peak estimate. 1,835,008 bytes is the 7-byte/pixel framebuffer calculation, not RSS. Measurements are observations only; this sample does not show Super Fast winning wall-time.
-- Both Rust toolchains/full workspace regressions, CPU reference/preset benchmark, physics-render MCP test, Physics Phase 2, npm, upstream, STEP/OCCT, dependency-license audits and MCP 993/7 retry all passed. Final completion documentation checkpoint still needs its own full CI pass.
+- Stable and Rust 1.82 full workspace/regression tests and Clippy, CPU reference/preset benchmark, physics-render MCP integration, Phase 2 physics benchmark, npm, upstream Sculta, STEP/OCCT, dependency/license audits and MCP 993/7 retry all passed. Phase 3 complete; Phase 4+ not approved and not started.
 
 ## Phase 2 — SS Physics 1 Drop
 

@@ -43,7 +43,7 @@ Phase 1 passed Actions run [49800294119](https://github.com/8dia479/SYLAVIS/acti
 - [x] Define unsupported hardware fallback to CPU and test it.
 - [x] Add reference output, physics-pose integration, timing/RSS measurements and 2-vCPU CI benchmark job.
 - [x] Pass full Phase 1–2 regressions and render reference/physics integration tests in CI (run 50009165039).
-- [x] Pass pinned-exactly-two-CPU release render timing/RSS benchmark and full Phase 0–2/Phase 3 CI matrix (run 50010162708).
+- [x] Pass pinned-exactly-two-CPU release render timing/RSS benchmark and full Phase 0–2/Phase 3 CI matrix (runs 50010162708 and final docs checkpoint 50011313967).
 
 ## Future phases (not approved)
 
