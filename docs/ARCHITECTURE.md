@@ -87,17 +87,31 @@ matching Sculta Scene history boundary and `ss_undo` atomically undoes both that
 metadata snapshot. A Scene revision change outside a paired SS batch invalidates the paired undo stack;
 it will not consume an unrelated geometry undo. SS batch actions currently mutate only the metadata
 overlay, not mesh geometry.
-This is not a Phase 2 feature; live sync and shared undo must pass MCP integration tests before Phase 1
-can be considered done.
+Phase 1 live sync and shared undo are complete and covered by the Actions checks recorded in `docs/PROGRESS.md`.
 
 The current report returns operation ID, matched/succeeded/failed counts, a bounded sample of IDs,
-up to 25 actionable failures, a cursor and revision. Undo is currently stack-based, not token-addressed.
-A follow-up must define stale revisions and explicit retry provenance; the API currently permits a
-caller to construct an explicit-ID selector rather than cryptographically binding retries to a prior
-failure report. Dry-run is non-mutating. The 1,000-target partial-failure, failed-only retry, undo, duplicate-idempotency and live-Scene MCP tests are validated through GitHub Actions; see `docs/PROGRESS.md` for the latest run.
+up to 25 actionable failures, a cursor and revision. Undo is stack-based. Retry provenance is enforced
+against prior failure records; dry-run is non-mutating. The 1,000-target failure/retry, duplicate
+idempotency, live-Scene MCP and regression tests remain in the full validation matrix.
 
-## Out of scope
+## Phase 2 — SS Physics 1 Drop
 
-Physics, new renderer design/selection, material system implementation, animation/rigging
-implementation and environment implementation are not approved in this phase. This architecture
-records integration seams only; no renderer extension-versus-replacement decision is made here.
+The optional `ss-physics` crate wraps Rapier 0.22.0 (Apache-2.0). `SceneApi` holds no physics world
+until `ss_physics` receives `enable` or a physics batch action is applied. The MCP control tool exposes
+`enable`, fixed-step `step`, named `checkpoint`/`restore`, and statistics. Deterministic mode uses a
+fixed 1/60 s step, serial Rapier build (parallel feature disabled), and identical inputs on the same
+build/architecture; no cross-architecture bitwise guarantee is claimed.
+
+`ss_batch` supports `add_gravity` (`[x,y,z]`), `collision` (`enabled`), and `add_collision_move`
+(`translation: [dx,dy,dz]`). These actions apply across selected IDs with per-object validation and
+reuse the Phase 1 failed-target-only retry path. Physics state snapshots are paired with metadata undo.
+The engine uses box rigid bodies/colliders for this initial Drop integration. The dedicated CI tests
+cover dormant initialization, gravity/falling, collisions, collision toggles/moves, checkpoint restore,
+fixed-step repeatability, MCP controls and a 1,000-body/120-step benchmark on GitHub's standard 2-vCPU
+runner. Phase 2 completion evidence is maintained in `docs/PROGRESS.md`.
+
+## Not approved
+
+Phase 3 and later—including renderer design/selection, material system implementation,
+animation/rigging, environments and further physics features—remain unapproved. No renderer
+extension-versus-replacement decision is made here.

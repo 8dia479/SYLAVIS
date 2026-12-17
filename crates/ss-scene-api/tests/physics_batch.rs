@@ -81,6 +81,18 @@ fn physics_batch_actions_are_atomic_per_target_and_failed_only_retryable() {
     assert_eq!((retry.succeeded, retry.failed), (0, 2));
 }
 #[test]
+fn collision_toggle_and_batch_move_apply_to_selected_rigid_body() {
+    let mut api=SceneApi::default(); api.replace_objects(vec![object("a")]);
+    let collision=batch(&mut api,"collision",BatchAction::Collision{enabled:true},None);
+    assert_eq!(collision.succeeded,1);
+    assert_eq!(api.objects()["a"].properties["physics.collision_enabled"],json!(true));
+    let move_request=BatchRequest{operation_id:"move".into(),idempotency_key:None,retry_of:None,expected_scene_revision:None,dry_run:false,
+        select:Selector{ids:vec!["a".into()],..Default::default()},
+        action:BatchAction::AddCollisionMove{translation:[1.0,2.0,3.0]}};
+    let moved=api.apply(move_request); assert_eq!(moved.succeeded,1);
+    assert_eq!(api.objects()["a"].properties["physics.translation"],json!([1.0f32,2.0f32,3.0f32]));
+}
+#[test]
 fn non_finite_physics_input_is_rejected() {
     let mut api = SceneApi::default();
     api.replace_objects(vec![object("a")]);

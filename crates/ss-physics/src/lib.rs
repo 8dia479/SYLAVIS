@@ -281,6 +281,23 @@ mod tests {
         assert!(world.stats().steps == 120);
     }
     #[test]
+    fn rigid_body_collision_prevents_fall_through() {
+        let mut world=PhysicsWorld::new();
+        assert!(world.add_box("floor",[0.0,-0.5,0.0],[10.0,0.5,10.0],false));
+        assert!(world.add_box("box",[0.0,2.0,0.0],[0.5;3],true));
+        world.step(180,true);
+        let body=world.states().into_iter().find(|body|body.name=="box").unwrap();
+        assert!(body.position[1]>=0.99,"body penetrated floor: {}",body.position[1]);
+        assert!(world.stats().contact_pairs>0);
+    }
+    #[test]
+    fn identical_fixed_step_inputs_reproduce_identical_state() {
+        let mut a=PhysicsWorld::new(); let mut b=PhysicsWorld::new();
+        for world in [&mut a,&mut b] { world.add_box("body",[1.0,4.0,2.0],[0.5;3],true); world.step(90,true); }
+        assert_eq!(a.states()[0].position,b.states()[0].position);
+        assert_eq!(a.states()[0].velocity,b.states()[0].velocity);
+    }
+    #[test]
     fn invalid_shapes_and_duplicate_ids_fail() {
         let mut w = PhysicsWorld::new();
         assert!(!w.add_box("x", [0.0; 3], [0.0; 3], true));

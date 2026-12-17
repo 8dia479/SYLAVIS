@@ -2,45 +2,41 @@
 
 # SYLAVIS roadmap
 
-Scope is limited to Phase 0 and Phase 1 by explicit approval. Do not start Phase 2 or later without
-additional approval.
+Authorized scope: Phase 0–2. Phase 3+ is not approved and must not be started.
 
 ## Phase 0 — Sculta investigation and repository foundation
 
-- [x] Confirm upstream identity: Sculta, `wrong-nebula/sculta`.
-- [x] Verify writable origin using the current branch.
-- [x] Retrieve upstream source and inspect workspace/crates, core Scene, MCP, and test layout.
-- [x] Record Sculta fork/license configuration and create attribution/audit docs.
-- [x] Inspect source for animation, rigging, GUI and real-time renderer evidence.
-- [x] Reproduce pinned upstream build/default tests in Actions.
-- [x] Complete transitive Cargo license audit and record resolved inventory.
-- [x] Verify the original GPL-3.0 LICENSE is preserved; new SYLAVIS-authored files carry GPL-3.0-or-later SPDX headers.
+- [x] Confirm upstream identity, source provenance, repository baseline and GPL-3.0 fork policy.
+- [x] Preserve the original Sculta GPL-3.0 LICENSE; add GPL-3.0-or-later headers to new SYLAVIS files.
+- [x] Reproduce pinned upstream Sculta build/default tests in Actions.
+- [x] Audit all transitive Cargo licenses; no GPL-incompatible dependency found.
 
 ## Phase 1 — Scene API / MCP batch foundation
 
-- [x] Stable SS IDs map named Sculta parts and instances; stale revision, rename and delete behavior defined.
-- [x] Composable selectors include conditions, groups, tags, name patterns, types, explicit IDs and exclusions.
-- [x] Dry-run target preview without mutation.
-- [x] Batch apply with per-object validation and failure isolation.
-- [x] Compact summaries, structured errors, details cursor and retry advice.
-- [x] Retry only prior failed target IDs; operation/idempotency key behavior.
-- [x] Paired Scene/API batch undo; unrelated Scene edits prevent unsafe paired undo.
-- [x] MCP adapter retains existing tools while adding SS tools.
-- [x] Integration test covers 1,000 targets, partial failures and failed-only retry.
-- [x] MCP call-count and response-byte/token-estimate benchmark uses live Sculta Scene data.
-- [x] Existing Sculta regression tests and new SS tests pass.
-- [x] Cargo and npm transitive dependency license checks pass; notices are preserved.
-- [x] Architecture, audit, benchmark and progress documentation updated.
+- [x] Stable ID mapping for live Scene parts/instances; stale revision and rename/delete behavior.
+- [x] Selectors, dry-run, per-target isolation, structured errors and paginated failures.
+- [x] Idempotent operations, failed-only retry, paired Scene/API undo.
+- [x] MCP tools and live Scene regression tests.
+- [x] 1,000-target 993/7 partial failure / retry integration and call/response benchmark.
+- [x] Cargo/npm transitive license audit and third-party notices.
 
-**Exit evidence:** GitHub Actions run [49800294119](https://github.com/8dia479/SYLAVIS/actions/runs/49800294119)
-passed every job on commit `784d055`, including Rust 1.82 and stable build/test/Clippy, formatter,
-Cargo and npm license audits, npm tests, upstream tests, live MCP retry/benchmark, path guard and
-OpenCASCADE verification. Benchmark: 993/7 initial success/failure, 7/7 failed-only retry, 5 SS
-workflow calls, 3,370 response bytes (~843 rough tokens by bytes/4).
+Phase 1 passed Actions run [49800294119](https://github.com/8dia479/SYLAVIS/actions/runs/49800294119).
 
-**Phase 1 is complete. Stop here.** Phase 2 requires explicit user approval.
+## Phase 2 — SS Physics 1 Drop (approved)
+
+- [x] Evaluate Rapier and Jolt license, determinism and Rust integration; select optional Rapier 0.22.
+- [x] Lazy physics world activation; default Scene API initializes no physics engine.
+- [x] Rigid boxes, collisions, gravity and batch `add_gravity`, `collision`, `add_collision_move`.
+- [x] Fixed-step deterministic option; state repeatability specified for same build/architecture.
+- [x] Named checkpoints, restore and statistics API/MCP controls.
+- [x] Physics metadata/engine state integrated with selection batches, failed-only retries and paired undo.
+- [x] Dedicated tests: dormancy, rigid-body gravity/collision, batch actions, retries, MCP controls and checkpoints.
+- [x] 2-vCPU GitHub-hosted benchmark and all Phase 1 regression tests.
+- [ ] Final full Actions run on the current Phase 2 test/documentation checkpoint.
+
+**Current Phase 2 benchmark:** 1,001 rigid bodies (1,000 dynamic + floor), 120 fixed steps, 251,731 μs, 1,000 active contact pairs, standard 2-vCPU GitHub-hosted runner. MCP batch benchmark remains 993/7, retry 7/7, 5 calls, 3,370 response bytes (~843 estimated tokens). Latest passing candidate run before extra collision/repeatability assertions: [49938212408](https://github.com/8dia479/SYLAVIS/actions/runs/49938212408); final closure awaits a complete pass on the latest checkpoint.
 
 ## Future phases (not approved)
 
-Physics Drop, rendering tiers, materials, environments, animation/rigging and later physics/render
-expansion remain planned candidates only. No implementation work may begin without approval.
+Phase 3 and later—renderer expansion/replacement, materials, environments, animation/rigging and
+additional physics/render systems—remain unapproved. Stop after Phase 2 closure and report.
