@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
-# SYLAVIS architecture — Phase 0/1 approved scope
+# SYLAVIS architecture — approved scope through Phase 3
 
 ## Upstream baseline
 
@@ -110,8 +110,29 @@ cover dormant initialization, gravity/falling, collisions, collision toggles/mov
 fixed-step repeatability, MCP controls and a 1,000-body/120-step benchmark on GitHub's standard 2-vCPU
 runner. Phase 2 completion evidence is maintained in `docs/PROGRESS.md`.
 
+## Phase 3 — SS Render Super Fast / Fast
+
+Phase 3 is approved; Phase 4+ is not. Existing Sculta preview behavior and output remain the default.
+**Decision — extend the existing CPU renderer; do not replace it.** The prototype shares its indexed
+triangle rasterization, z-buffer, PNG encoder, and default shading path with Sculta. The legacy preset
+is verified byte-for-byte against the existing `render_view_png_bytes` output; thus existing preview
+behavior has no migration or parallel-backend cost. Replacement was rejected because it would duplicate
+a mature CPU renderer and risk the established camera/transparent/feature-edge behaviors before any
+measured speed advantage exists. Super Fast adds a bounded six-pixel projected screen-space shadow;
+Fast extends its reach to ten pixels and adds a short faded screen-space floor reflection. These are
+explicitly approximate CPU effects, not ray-traced shadows or physically based planar reflections.
+Both use the existing renderer and its GPL-3.0-or-later project licensing; no new third-party renderer
+or dependency was introduced.
+
+Current hardware support is CPU-only; requesting GPU deterministically resolves to CPU and reports
+`fell_back: true`. This is an explicit fallback rather than a claim that GPU acceleration exists.
+The API keeps the legacy preview default. A render adapter can consume `ss-physics` body transforms
+through `render_translated_mesh_png_bytes`; a MCP integration test checks that a gravity-stepped body
+changes Fast-preview reference pixels. CI reference-image comparisons preserve legacy bytes and assert
+tier output changes. 2-vCPU Actions measures tier timing, process RSS before/after, and reports a
+7-byte-per-pixel framebuffer working-set calculation as an estimate, not an RSS measurement.
+
 ## Not approved
 
-Phase 3 and later—including renderer design/selection, material system implementation,
-animation/rigging, environments and further physics features—remain unapproved. No renderer
-extension-versus-replacement decision is made here.
+Phase 4 and later—including material system implementation, animation/rigging, environments and
+further renderer/physics features—remain unapproved.

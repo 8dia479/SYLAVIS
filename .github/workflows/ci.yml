@@ -287,6 +287,27 @@ jobs:
           path: /tmp/ss-mcp-live-benchmark.json
           if-no-files-found: warn
 
+  ss-render-benchmark:
+    name: SS CPU render reference and 2-vCPU benchmark
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache Rust artifacts
+        uses: Swatinem/rust-cache@v2
+      - name: Verify legacy reference and quality-tier CPU render tests
+        run: cargo test --locked -p sculta-core render_quality_presets_keep_legacy_and_change_cpu_pixels
+      - name: Measure render time and process RSS on the 2-vCPU runner
+        shell: bash
+        run: |
+          nproc
+          set -o pipefail
+          cargo test --release --locked -p sculta-core benchmark_cpu_preview_tiers_time_and_rss -- --ignored --nocapture 2>&1 | tee /tmp/render-bench.log
+          grep 'SS Render 2-vCPU benchmark' /tmp/render-bench.log | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Runner logical CPU count: $(nproc)" >> "$GITHUB_STEP_SUMMARY"
+
   npm-tests:
     name: npm install and tests
     runs-on: ubuntu-latest

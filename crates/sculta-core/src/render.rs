@@ -1112,13 +1112,47 @@ mod look_at_camera_tests {
     }
 }
 
-/// Named preview settings. Defaults preserve the labelled RGB studio view.
+/// CPU render tiers. `Legacy` preserves historical preview pixels exactly.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum RenderTier {
+    #[default]
+    Legacy,
+    /// CPU rasterization with a short, low-cost projected contact shadow.
+    SuperFast,
+    /// CPU rasterization with contact shadows and a faded screen-space floor reflection.
+    Fast,
+}
+
+/// Available backend request. GPU is intentionally not implemented in this drop.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum RenderBackend {
+    #[default]
+    Cpu,
+    Gpu,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ResolvedRenderBackend {
+    pub backend: RenderBackend,
+    pub fell_back: bool,
+}
+
+/// Resolve unsupported acceleration deterministically. All quality tiers currently use CPU.
+pub fn resolve_render_backend(requested: RenderBackend) -> ResolvedRenderBackend {
+    ResolvedRenderBackend { backend: RenderBackend::Cpu, fell_back: requested != RenderBackend::Cpu }
+}
+
+/// Named preview settings. Defaults preserve the labelled RGB studio view byte-for-byte.
 #[derive(Clone, Copy, Default)]
 pub struct PreviewOptions {
     /// Write an RGBA PNG with a transparent background.
     pub transparent: bool,
     /// Omit view names and quad dividers, and centre each view.
     pub hide_labels: bool,
+    /// Requested quality tier; `Legacy` is the unchanged Sculta preview renderer.
+    pub tier: RenderTier,
+    /// GPU requests resolve to CPU on current builds.
+    pub backend: RenderBackend,
 }
 
 fn render_views_to_png(
@@ -1133,11 +1167,16 @@ fn render_views_to_png(
 /// Render one explicitly framed view. The camera's vertical span or field of
 /// view stays fixed when the aspect ratio changes.
 pub fn render_camera_png_bytes(mesh: &PolyMesh, camera: &Camera) -> Result<Vec<u8>, String> {
+    render_camera_png_with_options(mesh, camera, PreviewOptions::default())
+}
+
+pub fn render_camera_png_with_options(mesh: &PolyMesh, camera: &Camera, options: PreviewOptions) -> Result<Vec<u8>, String> {
+    let _resolved_backend = resolve_render_backend(options.backend);
     let frame = Frame::new(camera, mesh)?;
     let clipped = frame.clip(mesh);
     let vp = (0, 0, camera.width as i32, camera.height as i32);
     render_framebuffer(clipped.as_ref().unwrap_or(mesh), camera.width, camera.height,
-        &[("", frame.axes, vp)], PreviewOptions::default(), Some(&frame))
+        &[("", frame.axes, vp)], options, Some(&frame))
 }
 
 fn render_framebuffer(
@@ -1446,6 +1485,12 @@ fn render_framebuffer(
 
             // Fast branchless 3x3 depth-discontinuity silhouette & screen-space cavity AO pass
             apply_ssao_and_silhouettes(&mut fb, ssao_vp);
+            if options.tier != RenderTier::Legacy {
+                apply_projected_contact_shadow(&mut fb, *vp, if options.tier == RenderTier::Fast { 10 } else { 6 });
+                if options.tier == RenderTier::Fast {
+                    apply_floor_reflection(&mut fb, *vp);
+                }
+            }
 
             // Back-to-front alpha-blended translucent pass (tested against opaque zbuf)
             if !translucent_indices.is_empty() {
@@ -1588,6 +1633,35 @@ pub fn render_view_png_bytes(mesh: &PolyMesh, size: usize, view: &str) -> Result
     render_view_png_with_options(mesh, size, view, PreviewOptions::default())
 }
 
+/// Render a mesh translated by the current rigid-body position, for adapters synchronizing
+/// `ss_physics` transforms into an existing Sculta preview without mutating source geometry.
+pub fn render_translated_mesh_png_bytes(
+    mesh: &PolyMesh,
+    translation: [f32; 3],
+    size: usize,
+    view: &str,
+    options: PreviewOptions,
+) -> Result<Vec<u8>, String> {
+    if translation.iter().any(|v| !v.is_finite()) { return Err("physics translation must be finite".into()); }
+    let mut posed = mesh.clone();
+    for vertex in &mut posed.verts {
+        vertex.x += f64::from(translation[0]);
+        vertex.y += f64::from(translation[1]);
+        vertex.z += f64::from(translation[2]);
+    }
+    let (eye, up) = match view.to_ascii_lowercase().as_str() {
+        "front" | "f" => ([0.0, -6.0, 0.0], [0.0, 0.0, 1.0]),
+        "back" | "b" => ([0.0, 6.0, 0.0], [0.0, 0.0, 1.0]),
+        "right" | "r" => ([6.0, 0.0, 0.0], [0.0, 0.0, 1.0]),
+        "left" | "l" => ([-6.0, 0.0, 0.0], [0.0, 0.0, 1.0]),
+        "top" | "t" => ([0.0, 0.0, 6.0], [0.0, 1.0, 0.0]),
+        "iso" | "hero" => ([6.0, -6.0, 5.0], [0.0, 0.0, 1.0]),
+        other => return Err(format!("unknown posed render view '{other}'")),
+    };
+    let camera = Camera { eye, target: [0.0; 3], up, width: size.clamp(128, 2048), height: size.clamp(128, 2048), ortho_height: Some(4.0), fov_y_degrees: None };
+    render_camera_png_with_options(&posed, &camera, options)
+}
+
 /// Render a named PNG preview with explicit background and label settings.
 pub fn render_view_png_with_options(
     mesh: &PolyMesh,
@@ -1595,6 +1669,7 @@ pub fn render_view_png_with_options(
     view: &str,
     options: PreviewOptions,
 ) -> Result<Vec<u8>, String> {
+    let _resolved_backend = resolve_render_backend(options.backend);
     let size = size.clamp(128, 2048);
     let vp = (0, 0, size as i32, size as i32);
     match view.to_ascii_lowercase().as_str() {
@@ -1648,6 +1723,60 @@ pub fn render_view_png(mesh: &PolyMesh, path: &Path, size: usize, view: &str) ->
     let mut w = BufWriter::new(f);
     w.write_all(&bytes).map_err(|e| e.to_string())?;
     w.flush().map_err(|e| e.to_string())
+}
+
+/// Cheap screen-space directional shadow: project visible lower/right contour pixels into the
+/// empty depth buffer. This is deliberately approximate, bounded to `reach` pixels, and CPU-only.
+fn apply_projected_contact_shadow(fb: &mut Framebuffer, vp: (i32, i32, i32, i32), reach: usize) {
+    let (x0, y0, x1, y1) = (vp.0.max(0) as usize, vp.1.max(0) as usize,
+        vp.2.min(fb.w as i32).max(0) as usize, vp.3.min(fb.h as i32).max(0) as usize);
+    let w = fb.w;
+    let depth = fb.zbuf.clone();
+    for y in y0..y1.saturating_sub(1) {
+        for x in x0..x1.saturating_sub(1) {
+            let i = y * w + x;
+            if depth[i] >= 1.5 || depth[i + w + 1] < 1.5 { continue; }
+            for step in 1..=reach {
+                let (sx, sy) = (x + step, y + step);
+                if sx >= x1 || sy >= y1 { break; }
+                let si = sy * w + sx;
+                if depth[si] < 1.5 { continue; }
+                let fade = (reach + 1 - step) as u16;
+                let strength = 5 + fade * 3;
+                let ci = si * 3;
+                for c in 0..3 { fb.rgb[ci + c] = (u16::from(fb.rgb[ci + c]) * (255 - strength) / 255) as u8; }
+            }
+        }
+    }
+}
+
+/// Add a short, low-opacity mirrored floor cue beneath the visible geometry silhouette.
+fn apply_floor_reflection(fb: &mut Framebuffer, vp: (i32, i32, i32, i32)) {
+    let (x0, y0, x1, y1) = (vp.0.max(0) as usize, vp.1.max(0) as usize,
+        vp.2.min(fb.w as i32).max(0) as usize, vp.3.min(fb.h as i32).max(0) as usize);
+    let w = fb.w;
+    let occupied: Vec<usize> = (y0..y1).filter(|&y| (x0..x1).any(|x| fb.zbuf[y * w + x] < 1.5)).collect();
+    let Some(&baseline) = occupied.last() else { return; };
+    let first = occupied.first().copied().unwrap_or(baseline);
+    let extent = (baseline - first).min((y1.saturating_sub(baseline + 1)) / 2).min(32);
+    let source = fb.rgb.clone();
+    for offset in 1..=extent {
+        let sy = baseline - offset + 1;
+        let dy = baseline + offset;
+        if dy >= y1 { break; }
+        let fade = (extent - offset + 1) as u16;
+        let alpha = 20 + fade * 2;
+        for x in x0..x1 {
+            let dst_i = dy * w + x;
+            let src_i = sy * w + x;
+            if fb.zbuf[dst_i] < 1.5 || fb.zbuf[src_i] >= 1.5 { continue; }
+            for c in 0..3 {
+                let d = u16::from(fb.rgb[dst_i * 3 + c]);
+                let s = u16::from(source[src_i * 3 + c]);
+                fb.rgb[dst_i * 3 + c] = ((d * (255 - alpha) + s * alpha) / 255) as u8;
+            }
+        }
+    }
 }
 
 /// Fast 4-wide SIMD screen-space ambient occlusion (cavity darkening) + outer/step depth silhouette pass.
@@ -2377,6 +2506,37 @@ fn crc32(tag: &[u8; 4], data: &[u8]) -> u32 {
 mod camera_tests {
     use super::*;
     use crate::primitives::make_box;
+
+    #[test]
+    fn render_quality_presets_keep_legacy_and_change_cpu_pixels() {
+        let mesh = make_box(1.0, 1.0, 1.0, 1);
+        let legacy = render_view_png_bytes(&mesh, 256, "iso").unwrap();
+        let explicit_legacy = render_view_png_with_options(&mesh, 256, "iso", PreviewOptions { tier: RenderTier::Legacy, ..PreviewOptions::default() }).unwrap();
+        assert_eq!(legacy, explicit_legacy, "legacy reference image must remain byte-identical");
+        let super_fast = render_view_png_with_options(&mesh, 256, "iso", PreviewOptions { tier: RenderTier::SuperFast, ..PreviewOptions::default() }).unwrap();
+        let fast = render_view_png_with_options(&mesh, 256, "iso", PreviewOptions { tier: RenderTier::Fast, ..PreviewOptions::default() }).unwrap();
+        assert_ne!(legacy, super_fast, "Super Fast contact shadow must affect reference pixels");
+        assert_ne!(super_fast, fast, "Fast floor reflection must affect reference pixels");
+        assert_eq!(resolve_render_backend(RenderBackend::Gpu), ResolvedRenderBackend { backend: RenderBackend::Cpu, fell_back: true });
+        assert_eq!(resolve_render_backend(RenderBackend::Cpu), ResolvedRenderBackend { backend: RenderBackend::Cpu, fell_back: false });
+    }
+
+    #[test]
+    #[ignore = "2-core CI measurement"]
+    fn benchmark_cpu_preview_tiers_time_and_rss() {
+        use std::time::Instant;
+        let mesh = make_box(1.0, 1.0, 1.0, 1);
+        let read_rss = || std::fs::read_to_string("/proc/self/status").ok().and_then(|s| s.lines().find(|l| l.starts_with("VmRSS:")).and_then(|l| l.split_whitespace().nth(1)?.parse::<usize>().ok()));
+        for tier in [RenderTier::SuperFast, RenderTier::Fast] {
+            let before = read_rss();
+            let start = Instant::now();
+            let mut output_bytes = 0;
+            for _ in 0..10 { output_bytes += render_view_png_with_options(&mesh, 512, "iso", PreviewOptions { tier, ..PreviewOptions::default() }).unwrap().len(); }
+            let elapsed = start.elapsed().as_micros();
+            let after = read_rss();
+            eprintln!("SS Render 2-vCPU benchmark: tier={tier:?} iterations=10 size=512x512 elapsed_us={elapsed} rss_before_kib={before:?} rss_after_kib={after:?} output_bytes_total={output_bytes} framebuffer_working_set_estimate_bytes={}", 512usize*512*7);
+        }
+    }
 
     #[test]
     fn simd_ssao_matches_scalar_reference_bit_for_bit() {

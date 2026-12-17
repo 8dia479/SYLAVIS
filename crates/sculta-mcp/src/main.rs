@@ -970,6 +970,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn physics_body_transform_is_visible_in_cpu_fast_preview() {
+        let mut api = SceneApi::default();
+        assert!(api.physics_add_box("part:cube", [0.0, 4.0, 0.0], [0.5; 3], true));
+        assert!(api.physics_step(30, true));
+        let state = api.physics_states().into_iter().find(|s| s.name == "part:cube").unwrap();
+        assert!(state.position[1] < 3.0, "gravity should move the body before render");
+        let mesh = sculta_core::primitives::make_box(1.0, 1.0, 1.0, 0);
+        let options = sculta_core::render::PreviewOptions { tier: sculta_core::render::RenderTier::Fast, ..Default::default() };
+        let image = sculta_core::render::render_translated_mesh_png_bytes(&mesh, state.position, 256, "iso", options).unwrap();
+        let origin_image = sculta_core::render::render_translated_mesh_png_bytes(&mesh, [0.0; 3], 256, "iso", options).unwrap();
+        assert_ne!(image, origin_image, "physics pose must alter rendered reference pixels");
+    }
+
+    #[test]
     fn ss_tools_sync_live_scene_and_undo_metadata_with_scene_history() {
         let mut scene = Scene::new();
         eval_script(&mut scene, Dialect::Pipe, "p0=box(1,1,1)\np1=box(1,1,1)").unwrap();

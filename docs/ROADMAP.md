@@ -2,7 +2,7 @@
 
 # SYLAVIS roadmap
 
-Authorized scope: Phase 0–2. Phase 3+ is not approved and must not be started.
+Authorized scope: Phase 0–3. Phase 4+ is not approved and must not be started.
 
 ## Phase 0 — Sculta investigation and repository foundation
 
@@ -32,11 +32,18 @@ Phase 1 passed Actions run [49800294119](https://github.com/8dia479/SYLAVIS/acti
 - [x] Physics metadata/engine state integrated with selection batches, failed-only retries and paired undo.
 - [x] Dedicated tests: dormancy, rigid-body gravity/collision, batch actions, retries, MCP controls and checkpoints.
 - [x] 2-vCPU GitHub-hosted benchmark and all Phase 1 regression tests.
-- [ ] Final full Actions run on the current Phase 2 test/documentation checkpoint.
+- [x] Final full Actions run on the Phase 2 completion checkpoint: [50002554634](https://github.com/8dia479/SYLAVIS/actions/runs/50002554634). All checks passed.
 
-**Current Phase 2 benchmark:** 1,001 rigid bodies (1,000 dynamic + floor), 120 fixed steps, 251,731 μs, 1,000 active contact pairs, standard 2-vCPU GitHub-hosted runner. MCP batch benchmark remains 993/7, retry 7/7, 5 calls, 3,370 response bytes (~843 estimated tokens). Latest passing candidate run before extra collision/repeatability assertions: [49938212408](https://github.com/8dia479/SYLAVIS/actions/runs/49938212408); final closure awaits a complete pass on the latest checkpoint.
+**Phase 2 benchmark:** 1,001 rigid bodies (1,000 dynamic + floor), 120 fixed steps, 251,731 μs, 1,000 active contact pairs, standard 2-vCPU GitHub-hosted runner. MCP batch benchmark: 993/7, retry 7/7, 5 calls, 3,370 response bytes (~843 estimated tokens).
+
+## Phase 3 — SS Render Super Fast / Fast (approved)
+
+- [x] Inspect current renderer and decide extension versus replacement with compatibility evidence.
+- [x] Implement CPU Super Fast simple shadow and Fast shadow/reflection tiers, preserving the legacy default.
+- [x] Define unsupported hardware fallback to CPU and test it.
+- [x] Add reference output, physics-pose integration, timing/RSS measurements and 2-vCPU CI benchmark job.
+- [ ] Pass full Phase 1–2 regressions and all Phase 3 rendering checks in CI; record measurement results in architecture/progress.
 
 ## Future phases (not approved)
 
-Phase 3 and later—renderer expansion/replacement, materials, environments, animation/rigging and
-additional physics/render systems—remain unapproved. Stop after Phase 2 closure and report.
+Phase 4 and later—materials, environments, animation/rigging and additional physics/render systems—remain unapproved. Stop after Phase 3 closure and report.

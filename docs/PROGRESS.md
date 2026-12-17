@@ -2,6 +2,12 @@
 
 # SYLAVIS progress
 
+## Phase 3 — SS Render Super Fast / Fast (approved scope)
+
+- Phase 3 approved; Phase 4+ remains explicitly out of scope.
+- Decision recorded in `docs/ARCHITECTURE.md`: extend existing CPU rasterizer to preserve compatibility; no third-party render dependency. Prototype implements CPU SuperFast/Fast tiers, explicit GPU-to-CPU fallback, legacy pixel comparison, quality-tier comparisons, physics-pose rendering API and MCP integration test.
+- CI now has a dedicated Ubuntu 2-vCPU job for exact legacy-reference comparison and release timing/process-RSS measurements of both presets. MCP exercises gravity-step-to-fast-preview pixel integration. First full validation is pending; local Rust tooling is not installed, so Actions remains the Rust authority.
+
 ## Phase 2 — SS Physics 1 Drop
 
 - Approved scope: Phase 2 only. Phase 3+ is not approved.

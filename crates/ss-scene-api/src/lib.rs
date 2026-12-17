@@ -233,6 +233,10 @@ impl SceneApi {
     pub fn physics_stats(&self) -> Option<PhysicsStats> {
         self.physics.as_ref().map(|world| world.borrow().stats())
     }
+    /// Current transforms for the renderer/adapter to consume without exposing Rapier handles.
+    pub fn physics_states(&self) -> Vec<ss_physics::BodyState> {
+        self.physics.as_ref().map_or_else(Vec::new, |world| world.borrow().states())
+    }
     pub fn source_scene_revision(&self) -> Option<u64> {
         self.source_scene_revision
     }
