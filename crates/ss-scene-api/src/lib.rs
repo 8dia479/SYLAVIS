@@ -237,11 +237,15 @@ impl SceneApi {
     }
     pub fn set_material_project_id(&mut self, project_id: impl Into<String>) -> bool {
         let project_id = project_id.into();
-        if project_id.trim().is_empty() || self.material_project_id == project_id { return false; }
+        if project_id.trim().is_empty() || self.material_project_id == project_id {
+            return false;
+        }
         self.material_project_id = project_id;
         true
     }
-    pub fn material_cache_stats(&self) -> ss_material::CacheStats { self.material_library.cache_stats() }
+    pub fn material_cache_stats(&self) -> ss_material::CacheStats {
+        self.material_library.cache_stats()
+    }
     pub fn register_material_preset_json(&mut self, json: &str) -> Result<(), String> {
         self.material_library.register_json(json)
     }
@@ -430,7 +434,11 @@ impl SceneApi {
             .collect::<Vec<_>>();
         let preset_resolution = match &req.action {
             BatchAction::ApplyPreset { preset, overrides } => Some(self.material_library.resolve(
-                if self.material_project_id.is_empty() { "default" } else { &self.material_project_id },
+                if self.material_project_id.is_empty() {
+                    "default"
+                } else {
+                    &self.material_project_id
+                },
                 preset,
                 overrides,
             )),
@@ -461,23 +469,53 @@ impl SceneApi {
                     o.properties.insert(key.clone(), value.clone());
                     successes += 1;
                 }
-                BatchAction::ApplyPreset { preset: _, overrides } => {
-                    match preset_resolution.as_ref() {
-                        Some(Ok(resolved)) => {
-                            o.properties.insert("material_preset".into(), Value::String(resolved.preset_id.clone()));
-                            o.properties.insert("material_overrides".into(), Value::Object(overrides.clone().into_iter().collect()));
-                            o.properties.insert("material_tags".into(), serde_json::json!(resolved.tags));
-                            o.properties.insert("material_base_asset".into(), Value::String(resolved.base_asset.clone()));
-                            o.properties.insert("material_allowed_overrides".into(), serde_json::json!(resolved.allowed_overrides));
-                            o.properties.insert("material_pbr".into(), serde_json::to_value(&resolved.pbr).unwrap_or(Value::Null));
-                            o.properties.insert("material_procedural".into(), serde_json::to_value(&resolved.procedural).unwrap_or(Value::Null));
-                            o.properties.insert("material_provenance".into(), serde_json::to_value(&resolved.provenance).unwrap_or(Value::Null));
-                            successes += 1;
-                        }
-                        Some(Err(error)) => failures.push(failure(id, "INVALID_MATERIAL_PRESET", false, error)),
-                        None => failures.push(failure(id, "INVALID_MATERIAL_PRESET", false, "PRESET_REQUIRED")),
+                BatchAction::ApplyPreset {
+                    preset: _,
+                    overrides,
+                } => match preset_resolution.as_ref() {
+                    Some(Ok(resolved)) => {
+                        o.properties.insert(
+                            "material_preset".into(),
+                            Value::String(resolved.preset_id.clone()),
+                        );
+                        o.properties.insert(
+                            "material_overrides".into(),
+                            Value::Object(overrides.clone().into_iter().collect()),
+                        );
+                        o.properties
+                            .insert("material_tags".into(), serde_json::json!(resolved.tags));
+                        o.properties.insert(
+                            "material_base_asset".into(),
+                            Value::String(resolved.base_asset.clone()),
+                        );
+                        o.properties.insert(
+                            "material_allowed_overrides".into(),
+                            serde_json::json!(resolved.allowed_overrides),
+                        );
+                        o.properties.insert(
+                            "material_pbr".into(),
+                            serde_json::to_value(&resolved.pbr).unwrap_or(Value::Null),
+                        );
+                        o.properties.insert(
+                            "material_procedural".into(),
+                            serde_json::to_value(&resolved.procedural).unwrap_or(Value::Null),
+                        );
+                        o.properties.insert(
+                            "material_provenance".into(),
+                            serde_json::to_value(&resolved.provenance).unwrap_or(Value::Null),
+                        );
+                        successes += 1;
                     }
-                }
+                    Some(Err(error)) => {
+                        failures.push(failure(id, "INVALID_MATERIAL_PRESET", false, error))
+                    }
+                    None => failures.push(failure(
+                        id,
+                        "INVALID_MATERIAL_PRESET",
+                        false,
+                        "PRESET_REQUIRED",
+                    )),
+                },
                 BatchAction::AddTag { tag } if !tag.trim().is_empty() => {
                     o.tags.insert(tag.clone());
                     successes += 1;
