@@ -65,7 +65,10 @@ fn invalid_weather_fails_closed_without_initializing_environment() {
     let mut api = SceneApi::default();
     api.upsert(obj("a", false));
     let mut invalid = request("invalid", None, vec!["a"]);
-    invalid.action = BatchAction::SetWeather { weather: "lava".into(), wind_speed: None };
+    invalid.action = BatchAction::SetWeather {
+        weather: "lava".into(),
+        wind_speed: None,
+    };
     let report = api.apply(invalid);
     assert_eq!(report.failed, 1);
     assert_eq!(report.failures[0].code, "INVALID_WEATHER");
