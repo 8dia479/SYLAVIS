@@ -64,6 +64,12 @@ fn thousand_objects_partial_failure_retry_only_failed_undo_and_idempotency() {
         7,
         "small failure sets return actionable IDs/codes inline"
     );
+    let stored = &api.objects()["obj-0000"].properties;
+    assert_eq!(stored["material_preset"], json!("ASPHALT_WET_OLD"));
+    assert_eq!(stored["material_base_asset"], json!("builtin://procedural/surface-grain-v1"));
+    assert!((stored["material_pbr"]["roughness"].as_f64().unwrap() - 0.68).abs() < 1e-6);
+    assert_eq!(stored["material_provenance"][0]["license"], json!("CC0-1.0"));
+    assert_eq!(api.material_cache_stats().misses, 1);
     let cursor = first.cursor.clone().expect("failure cursor");
     let failures = api.failure_page(&cursor, 0, 100);
     assert_eq!(failures.len(), 7);
@@ -99,6 +105,8 @@ fn thousand_objects_partial_failure_retry_only_failed_undo_and_idempotency() {
     });
     assert_eq!((retry.matched, retry.succeeded, retry.failed), (7, 7, 0));
     assert_eq!(retry.object_ids.len(), 7);
+    assert_eq!(api.material_cache_stats().misses, 2, "one resolved cache entry per project/preset/override set");
+    assert_eq!(api.material_cache_stats().entries, 2);
     let replay = api.apply(BatchRequest {
         operation_id: "different-name".into(),
         idempotency_key: Some("key-retry".into()),
@@ -165,6 +173,21 @@ fn retry_source_enforces_failed_target_membership() {
     assert_eq!(forbidden.failures[0].code, "RETRY_TARGET_NOT_FAILED");
     assert_eq!(api.objects()["obj-0001"].properties["x"], json!(1));
 }
+#[test]
+fn disallowed_material_override_is_a_per_target_failure_without_mutation() {
+    let mut api = SceneApi::default();
+    api.upsert(obj(0));
+    let report = api.apply(BatchRequest {
+        operation_id: "bad-material-override".into(), idempotency_key: None, retry_of: None,
+        expected_scene_revision: None, dry_run: false,
+        select: Selector { ids: vec!["obj-0000".into()], ..Default::default() },
+        action: BatchAction::ApplyPreset { preset: "ASPHALT_WET_OLD".into(), overrides: BTreeMap::from([("transmission".into(), json!(0.5))]) },
+    });
+    assert_eq!((report.succeeded, report.failed), (0, 1));
+    assert_eq!(report.failures[0].code, "INVALID_MATERIAL_PRESET");
+    assert!(!api.objects()["obj-0000"].properties.contains_key("material_preset"));
+}
+
 #[test]
 fn selector_exclusions_and_glob_are_deterministic() {
     let mut api = SceneApi::default();

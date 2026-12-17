@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "id": "ASPHALT_WET_OLD",
+  "tags": ["asphalt", "road", "wet", "aged"],
+  "base_asset": "builtin://procedural/surface-grain-v1",
+  "allowed_overrides": ["base_color", "metallic", "roughness"],
+  "pbr": {
+    "base_color": [0.105, 0.115, 0.125, 1.0],
+    "metallic": 0.02,
+    "roughness": 0.24,
+    "emissive": [0.0, 0.0, 0.0]
+  },
+  "procedural": {
+    "model": "face_noise_v1",
+    "seed": 81031,
+    "parameters": {"strength": 0.09}
+  },
+  "provenance": [
+    {
+      "asset_id": "builtin://procedural/surface-grain-v1",
+      "source": "SYLAVIS procedural material asset; authored for this project",
+      "license": "CC0-1.0",
+      "attribution": "SYLAVIS contributors; generated procedural surface grain, no third-party source"
+    }
+  ]
+}

@@ -575,6 +575,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ss-material"
+version = "0.1.0"
+dependencies = [
+ "sculta-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "ss-physics"
 version = "0.1.0"
 dependencies = [
@@ -588,6 +597,7 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+ "ss-material",
  "ss-physics",
 ]
 

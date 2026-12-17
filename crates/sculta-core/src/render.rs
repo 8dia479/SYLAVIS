@@ -1153,6 +1153,8 @@ pub struct PreviewOptions {
     pub tier: RenderTier,
     /// GPU requests resolve to CPU on current builds.
     pub backend: RenderBackend,
+    /// Enable material metallic/roughness highlights. Off by default to preserve legacy pixels.
+    pub material_pbr: bool,
 }
 
 fn render_views_to_png(
@@ -1162,6 +1164,20 @@ fn render_views_to_png(
     options: PreviewOptions,
 ) -> Result<Vec<u8>, String> {
     render_framebuffer(mesh, size, size, views, options, None)
+}
+
+/// Compact CPU preview BRDF: existing diffuse studio light plus a roughness-controlled
+/// Blinn-Phong microfacet highlight and metallic-tinted Fresnel response. Legacy mode bypasses it.
+fn shade_pbr_rgb(base: [f32; 3], emissive: [f32; 3], diffuse_lum: f32, normal: Vec3,
+    half_dir: Vec3, metallic: f32, roughness: f32, enabled: bool) -> [f32; 3] {
+    let metallic = if enabled { metallic.clamp(0.0, 1.0) } else { 0.0 };
+    let roughness = if enabled { roughness.clamp(0.04, 1.0) } else { 0.55 };
+    let exponent = (2.0 / (roughness * roughness) - 2.0).clamp(2.0, 256.0);
+    let specular = if enabled { normal.dot(half_dir).max(0.0).powf(exponent) * (0.08 + 0.4 * metallic) } else { 0.0 };
+    std::array::from_fn(|i| {
+        let f0 = 0.04 * (1.0 - metallic) + base[i] * metallic;
+        ((base[i] * diffuse_lum * (1.0 - 0.65 * metallic) + f0 * specular + emissive[i]) * 255.0).clamp(0.0, 255.0)
+    })
 }
 
 /// Render one explicitly framed view. The camera's vertical span or field of
@@ -1201,6 +1217,8 @@ fn render_framebuffer(
         /// Base colour at each corner, so vertex colours blend across the triangle.
         base: [[f32; 3]; 3],
         emissive: [f32; 3],
+        metallic: f32,
+        roughness: f32,
         alpha: f32,
         double_sided: bool,
     }
@@ -1219,7 +1237,7 @@ fn render_framebuffer(
         let n = mesh.face_normal(fi);
         face_normals.push(n);
         let material = mesh.materials.get(f.mat_id as usize);
-        let (base_rgb, emissive_rgb, mut alpha, double_sided) =
+        let (base_rgb, emissive_rgb, mut alpha, double_sided, metallic, roughness) =
             if let Some(mat) = material {
                 let raw_a = mat.color[3].clamp(0.0, 1.0);
                 let trans = mat.transmission.clamp(0.0, 1.0);
@@ -1235,9 +1253,11 @@ fn render_framebuffer(
                     [mat.emissive[0] * em_s, mat.emissive[1] * em_s, mat.emissive[2] * em_s],
                     eff_a,
                     mat.double_sided,
+                    mat.metallic.clamp(0.0, 1.0),
+                    mat.roughness.clamp(0.04, 1.0),
                 )
             } else {
-                ([0.66, 0.75, 0.86], [0.0, 0.0, 0.0], 1.0, false)
+                ([0.66, 0.75, 0.86], [0.0, 0.0, 0.0], 1.0, false, 0.0, 0.55)
             };
         let has_mat = material.is_some();
         let has_colors = !f.colors.is_empty() && f.colors.len() == f.verts.len();
@@ -1295,6 +1315,8 @@ fn render_framebuffer(
                     is_smooth,
                     base: corners.map(corner_rgb),
                     emissive: emissive_rgb,
+                    metallic,
+                    roughness,
                     alpha,
                     double_sided,
                 });
@@ -1309,6 +1331,8 @@ fn render_framebuffer(
                     is_smooth: false,
                     base: [base_rgb; 3],
                     emissive: emissive_rgb,
+                    metallic,
+                    roughness,
                     alpha,
                     double_sided,
                 });
@@ -1395,6 +1419,7 @@ fn render_framebuffer(
             };
             let key_dir = (cam.right * 0.45 + cam.up * 0.65 - cam.fwd * 0.62).normalized();
             let fill_dir = (-cam.right * 0.6 + cam.up * 0.3 - cam.fwd * 0.5).normalized();
+            let half_dir = (key_dir - cam.fwd).normalized();
 
             let paint_frame = |t: &RenderTri| {
                 frame.filter(|f| f.perspective && (t.base[0] != t.base[1] || t.base[1] != t.base[2]))
@@ -1427,11 +1452,7 @@ fn render_framebuffer(
                         let ndotf = nv.dot(fill_dir).max(0.0);
                         let hemi = 0.5 + 0.5 * nv.z;
                         let lum = (0.24 + 0.16 * hemi + 0.52 * ndotk + 0.18 * ndotf) as f32;
-                        [
-                            ((base[0] * lum + t.emissive[0]) * 255.0).clamp(0.0, 255.0),
-                            ((base[1] * lum + t.emissive[1]) * 255.0).clamp(0.0, 255.0),
-                            ((base[2] * lum + t.emissive[2]) * 255.0).clamp(0.0, 255.0),
-                        ]
+                        shade_pbr_rgb(base, t.emissive, lum, nv, half_dir, t.metallic, t.roughness, options.material_pbr || t.metallic > 0.0 || (t.roughness - 0.55).abs() > 1e-4)
                     };
                     fb.raster_tri_gouraud(
                         paint_frame(t),
@@ -1449,13 +1470,7 @@ fn render_framebuffer(
                     let ndotf = n.dot(fill_dir).max(0.0);
                     let hemi = 0.5 + 0.5 * n.z;
                     let lum = (0.24 + 0.16 * hemi + 0.52 * ndotk + 0.18 * ndotf) as f32;
-                    let col = |base: [f32; 3]| {
-                        [
-                            ((base[0] * lum + t.emissive[0]) * 255.0).clamp(0.0, 255.0),
-                            ((base[1] * lum + t.emissive[1]) * 255.0).clamp(0.0, 255.0),
-                            ((base[2] * lum + t.emissive[2]) * 255.0).clamp(0.0, 255.0),
-                        ]
-                    };
+                    let col = |base: [f32; 3]| shade_pbr_rgb(base, t.emissive, lum, n, half_dir, t.metallic, t.roughness, options.material_pbr || t.metallic > 0.0 || (t.roughness - 0.55).abs() > 1e-4);
                     if t.base[0] == t.base[1] && t.base[1] == t.base[2] {
                         fb.raster_tri(p0, p1, p2, col(t.base[0]).map(|c| c as u8), *vp);
                     } else {
@@ -1510,11 +1525,7 @@ fn render_framebuffer(
                         let ndotf = nv.dot(fill_dir).max(0.0);
                         let hemi = 0.5 + 0.5 * nv.z;
                         let lum = (0.28 + 0.16 * hemi + 0.48 * ndotk + 0.18 * ndotf) as f32;
-                        [
-                            ((base[0] * lum + t.emissive[0]) * 255.0).clamp(0.0, 255.0),
-                            ((base[1] * lum + t.emissive[1]) * 255.0).clamp(0.0, 255.0),
-                            ((base[2] * lum + t.emissive[2]) * 255.0).clamp(0.0, 255.0),
-                        ]
+                        shade_pbr_rgb(base, t.emissive, lum, nv, half_dir, t.metallic, t.roughness, options.material_pbr || t.metallic > 0.0 || (t.roughness - 0.55).abs() > 1e-4)
                     };
                     let n = if t.is_smooth { t.corner_n } else { [t.face_n; 3] };
                     let (c0, c1, c2) = (shade(n[0], t.base[0]), shade(n[1], t.base[1]), shade(n[2], t.base[2]));
@@ -2568,6 +2579,30 @@ mod camera_tests {
             let (min, q1, median, q3, max, mad) = stats(samples);
             eprintln!("SS Render 2-vCPU benchmark: tier={tier:?} paired_samples={sample_count} renders_per_sample={renders_per_sample} size=512x512 median_us={median} q1_us={q1} q3_us={q3} min_us={min} max_us={max} mad_us={mad} rss_after_warmup_kib={rss_start_kib:?} rss_end_kib={rss_end_kib:?} output_bytes_total={output_bytes} framebuffer_working_set_estimate_bytes={}", 512usize*512*7);
         }
+    }
+
+    #[test]
+    fn pbr_material_color_metallic_and_roughness_change_rendered_pixels() {
+        let render_material = |color: [f32; 4], metallic: f32, roughness: f32, pbr: bool| {
+            let mut mesh = make_box(1.0, 1.0, 1.0, 1);
+            let mut material = crate::mesh::Material::default();
+            material.name = "test-pbr".into();
+            material.color = color;
+            material.metallic = metallic;
+            material.roughness = roughness;
+            mesh.assign_material(material, None);
+            render_view_png_with_options(&mesh, 256, "iso", PreviewOptions { material_pbr: pbr, ..Default::default() }).unwrap()
+        };
+        let baseline = render_material([0.25, 0.25, 0.25, 1.0], 0.0, 0.55, true);
+        let red = render_material([0.75, 0.12, 0.08, 1.0], 0.0, 0.55, true);
+        let rough = render_material([0.25, 0.25, 0.25, 1.0], 0.0, 0.95, true);
+        let metal = render_material([0.25, 0.25, 0.25, 1.0], 0.9, 0.18, true);
+        assert_ne!(baseline, red, "base color must affect pixels");
+        assert_ne!(baseline, rough, "roughness must affect PBR highlights");
+        assert_ne!(baseline, metal, "metallic must affect Fresnel/specular response");
+        let legacy_low = render_material([0.25, 0.25, 0.25, 1.0], 0.0, 0.12, false);
+        let legacy_high = render_material([0.25, 0.25, 0.25, 1.0], 0.0, 0.95, false);
+        assert_ne!(legacy_low, legacy_high, "non-default material roughness must affect the Phase 3 renderer without a special caller flag");
     }
 
     #[test]

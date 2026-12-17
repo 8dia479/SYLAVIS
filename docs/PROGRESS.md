@@ -6,7 +6,7 @@
 
 - Phase 4 is approved; Phase 5+ remains explicitly not approved.
 - First task: investigate Phase 3's surprising one-sample timing where Fast beat Super Fast despite extra reflection work. Code predicts Fast has strictly more shadow/reflection work; likely sources are benchmark variance and fixed tier ordering/warm-up. Replace with warmed, alternating paired samples and median/spread on the two-CPU-pinned runner before drawing conclusions.
-- Material preset format/deployment decision, PBR contract, metadata/provenance validation, batch application/retry/cache, and renderer integration are in progress.
+- Selected versioned JSON preset files embedded in `ss-material`; shared CC0 procedural surface-grain base plus parameter/seed variants. Implemented a fail-closed license/provenance validator, PBR schema, override allowlist, project-keyed resolved cache, mesh application with deterministic procedural face variation, multi-target `ApplyPreset` metadata materialization, and automatic legacy-safe material specular response. CI tests are being added/expanded for full retry/cache/render behavior.
 
 ## Phase 3 — SS Render Super Fast / Fast
 

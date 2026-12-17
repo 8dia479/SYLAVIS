@@ -11,6 +11,7 @@ members = [
     "crates/sculta-cad",
     "crates/ss-scene-api",
     "crates/ss-physics",
+    "crates/ss-material",
 ]
 default-members = [
     "crates/sculta-core",

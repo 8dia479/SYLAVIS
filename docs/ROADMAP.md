@@ -2,7 +2,7 @@
 
 # SYLAVIS roadmap
 
-Authorized scope: Phase 0–3. Phase 4+ is not approved and must not be started.
+Authorized scope: Phase 0–4. Phase 5+ is not approved and must not be started.
 
 ## Phase 0 — Sculta investigation and repository foundation
 
@@ -45,6 +45,16 @@ Phase 1 passed Actions run [49800294119](https://github.com/8dia479/SYLAVIS/acti
 - [x] Pass full Phase 1–2 regressions and render reference/physics integration tests in CI (run 50009165039).
 - [x] Pass pinned-exactly-two-CPU release render timing/RSS benchmark and full Phase 0–2/Phase 3 CI matrix (runs 50010162708 and final documentation checkpoint 50012271316).
 
+## Phase 4 — SS Material v1 (approved)
+
+- [x] Compare preset format/deployment options; select embedded, versioned JSON and document rationale.
+- [x] Define PBR v1 and metadata (ID, tags, shared base asset reference, override allowlist, provenance/license).
+- [x] Create shared CC0 procedural base reference and lightweight ASPHALT_WET_OLD / CONCRETE_DRY presets with parameter/seed variations.
+- [ ] Implement validated material library, commercial-license allowlist, project-scoped cache and batch preset resolution.
+- [ ] Apply multi-target preset batches and preserve prior-failure-only retries.
+- [ ] Render preset color/roughness/metallic values as actual pixels; retain Phase 3 legacy defaults.
+- [ ] Run full Phase 1–3 regression, license and material CI matrix; record paired benchmark medians/spread and close Phase 4 only after pass.
+
 ## Future phases (not approved)
 
-Phase 4 and later—materials, environments, animation/rigging and additional physics/render systems—remain unapproved. Stop after Phase 3 closure and report.
+Phase 5 and later—environments, animation/rigging and additional physics/render/material systems—remain unapproved. Stop after Phase 4 closure and report.

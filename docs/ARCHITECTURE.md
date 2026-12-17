@@ -138,7 +138,42 @@ through `render_translated_mesh_png_bytes`; a MCP integration test checks that a
 changes Fast-preview reference pixels. CI reference-image comparisons preserve legacy bytes and assert
 tier output changes. The final pinned Actions run [50012271316](https://github.com/8dia479/SYLAVIS/actions/runs/50012271316) reports host `nproc=4` and pins the release render process to exactly two allowed CPUs (0,1) with `taskset`. Ten 512×512 release renders measured Fast 13,488 μs total and Super Fast 14,220 μs total. Observed RSS was Fast 7,548→7,552 KiB and Super Fast 4,072→7,548 KiB; because tier measurements are sequential in one process, the latter includes warm-up/allocation and these RSS deltas do not establish isolated peak memory. The 1,835,008-byte framebuffer working-set value is calculated as 512×512×7 bytes, not measured RSS. This single pinned-run sample gives no evidence that Fast is faster than Super Fast; report numbers as observations, not performance guarantees.
 
+## Phase 4 — SS Material v1 (approved)
+
+### Preset format and distribution decision
+
+Use versioned JSON preset files, schema v1, rather than TOML or a binary bundle. Existing serde/JSON
+infrastructure parses the format without another dependency; files are reviewable, deterministic, and
+simple to diff and validate for override allowlists and rights metadata. Package the small built-in
+catalog inside the `ss-material` crate using compile-time embedded JSON. This avoids network/runtime
+path requirements and makes built-ins available identically to CLI, MCP, WASM and tests. Custom
+project presets can be registered from JSON after the same strict validation. Keep source texture data
+out of Git; v1 base assets are compact procedural references, with only tiny metadata files checked in.
+
+Presets refer to shared base asset IDs; per-preset PBR parameter sets and seeded procedural variation
+provide visual differences without duplicated bitmap assets. Each base asset has explicit source,
+attribution and license metadata. The validator allows only commercial-compatible `CC0-1.0` and
+`CC-BY-4.0`; missing/unknown/noncommercial rights fail closed. The initial procedural grain is
+SYLAVIS-authored and marked CC0-1.0; no downloaded art or texture is included.
+
+### PBR and scene contract
+
+PBR v1 carries display-sRGB base color RGBA, metallic and roughness (0.04..1), plus emissive color;
+values resolve to Sculta's existing `Material` fields. Preset metadata includes stable ID, tags, shared
+base asset reference, per-field override allowlist, deterministic procedural model/seed/parameters,
+and provenance. Batch `ApplyPreset` resolves once per operation, applies to all unlocked selected
+objects, persists resolved contract/provenance in their records, and reports locked/invalid targets as
+ordinary per-target failures. Existing failure provenance makes retries target only original failed
+objects. A project-scoped resolution cache keys project + preset + canonical override map and tracks
+hit/miss/entry statistics. Cache entries are derived and never replace source preset data.
+
+The CPU preview preserves the legacy shading when a material keeps Sculta's default metallic=0 and
+roughness=0.55. Non-default metallic/roughness automatically enables a compact roughness-controlled
+Blinn–Phong/Fresnel highlight; callers can explicitly enable it for default-valued materials. This lets
+Phase 3 preview entry points reflect material values without changing default Sculta pixels. Tests
+check color, metallic and roughness pixel changes through actual material preset application.
+
 ## Not approved
 
-Phase 4 and later—including material system implementation, animation/rigging, environments and
-further renderer/physics features—remain unapproved.
+Phase 5 and later—including animation/rigging, environments and further renderer/physics/material
+features—remain unapproved.

@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "id": "CONCRETE_DRY",
+  "tags": ["concrete", "pavement", "dry"],
+  "base_asset": "builtin://procedural/surface-grain-v1",
+  "allowed_overrides": ["base_color", "metallic", "roughness"],
+  "pbr": {
+    "base_color": [0.48, 0.47, 0.44, 1.0],
+    "metallic": 0.0,
+    "roughness": 0.88,
+    "emissive": [0.0, 0.0, 0.0]
+  },
+  "procedural": {
+    "model": "face_noise_v1",
+    "seed": 4109,
+    "parameters": {"strength": 0.035}
+  },
+  "provenance": [
+    {
+      "asset_id": "builtin://procedural/surface-grain-v1",
+      "source": "SYLAVIS procedural material asset; authored for this project",
+      "license": "CC0-1.0",
+      "attribution": "SYLAVIS contributors; generated procedural surface grain, no third-party source"
+    }
+  ]
+}
