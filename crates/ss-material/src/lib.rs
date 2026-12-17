@@ -10,7 +10,7 @@ const CONCRETE: &str = include_str!("../presets/concrete_dry.json");
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct PbrParameters {
-    /// Linear base color RGBA, each component in [0,1].
+    /// Display-sRGB base color RGBA (matching Sculta Material), each component in [0,1].
     pub base_color: [f32; 4],
     pub metallic: f32,
     pub roughness: f32,
