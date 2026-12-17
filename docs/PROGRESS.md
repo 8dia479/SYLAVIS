@@ -6,7 +6,7 @@
 
 - Phase 5A is approved; Phase 5B+ remains explicitly not approved.
 - Selected a lazy Environment module, per-object weather metadata through batch `SET_WEATHER`, compact shared-prototype vegetation instances, and one deterministic scene wind field. Decision rationale: `docs/ARCHITECTURE.md`.
-- CI run `50179986682` still failed at workspace build with E0308; the sparse annotation did not include compiler context. Cargo.lock is now current. Added diagnostic context to CI's existing Rust-build failure reporting so the next run identifies the source and location, completed canonical weather-key parsing (including a distinct hurricane key), and added wind-coupling gate assertions. Investigate and fix the compiler error before acceptance. Wait for the render benchmark to finish before any further push.
+- CI run `50181189396` included compiler context and isolated E0308: the weather error branch cloned a `String` where the shared `failure` helper expects `&str`; passed the borrowed error directly. Cargo.lock is current (generated in `8786aaa`). The diagnostic helper remains in CI to make future compiler errors actionable. Benchmark completed before the fix push; next run verifies compilation/tests and all regressions.
 
 - Phase 4 is approved; Phase 5+ remains explicitly not approved.
 - Resolved benchmark cancellation: `.github/workflows/ci.yml` used ref concurrency with `cancel-in-progress: true`; set it false so new CI runs serialize without killing an active measurement. Paired benchmark and full CI completed in run [50077890927](https://github.com/8dia479/SYLAVIS/actions/runs/50077890927), with no intervening push.

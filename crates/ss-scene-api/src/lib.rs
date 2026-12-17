@@ -731,7 +731,7 @@ impl SceneApi {
                         successes += 1;
                     }
                     Some(Err(error)) => {
-                        failures.push(failure(id, "INVALID_WEATHER", false, error.clone()))
+                        failures.push(failure(id, "INVALID_WEATHER", false, error))
                     }
                     None => {
                         failures.push(failure(id, "INVALID_WEATHER", false, "WEATHER_REQUIRED"))
