@@ -557,14 +557,16 @@ impl SceneApi {
             BatchAction::SetWeather {
                 weather,
                 wind_speed,
-            } => Some(ss_environment::Weather::parse(weather).and_then(|resolved| {
-                if let Some(speed) = *wind_speed {
-                    if !speed.is_finite() || !(0.0..=100.0).contains(&speed) {
-                        return Err("wind_speed must be finite and in [0,100]".to_owned());
+            } => Some(
+                ss_environment::Weather::parse(weather).and_then(|resolved| {
+                    if let Some(speed) = *wind_speed {
+                        if !speed.is_finite() || !(0.0..=100.0).contains(&speed) {
+                            return Err("wind_speed must be finite and in [0,100]".to_owned());
+                        }
                     }
-                }
-                Ok((resolved, *wind_speed))
-            })),
+                    Ok((resolved, *wind_speed))
+                }),
+            ),
             _ => None,
         };
         let preset_resolution = match &req.action {

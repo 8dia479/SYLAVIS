@@ -52,11 +52,7 @@ fn weather_batch_is_lazy_per_target_and_retries_only_failed_targets() {
         seed: 4,
     })
     .unwrap();
-    assert!(api
-        .environment_wind_displacement("tree", 1.0)
-        .unwrap()[0]
-        .abs()
-        > 0.0);
+    assert!(api.environment_wind_displacement("tree", 1.0).unwrap()[0].abs() > 0.0);
     assert!(
         !api.environment_enable_physics_coupling(true),
         "heavy coupling requires an explicitly initialized physics module"
