@@ -7,9 +7,9 @@
 - Phase 3 approved; Phase 4+ remains explicitly out of scope.
 - Decision recorded in `docs/ARCHITECTURE.md`: extend existing CPU rasterizer to preserve compatibility; no third-party render dependency. Prototype implements CPU SuperFast/Fast tiers, explicit GPU-to-CPU fallback, legacy pixel comparison, quality-tier comparisons, physics-pose rendering API and MCP integration test.
 - Actions run [50008035788](https://github.com/8dia479/SYLAVIS/actions/runs/50008035788) passed the full matrix: both Rust toolchains/workspace regressions, physics CI, CPU render reference/preset tests and benchmark, MCP physics-to-render integration, npm, upstream, STEP, and GPL-compatible license audit.
-- Run 50009165039 passed the first full matrix, but its benchmark notice showed host `nproc=4`. Those times are exploratory only, not accepted as the required 2-core benchmark. The workflow now pins the benchmark process to exactly two CPUs from the allowed affinity set and reports CPU IDs; rerun the full matrix and use only that result for Phase 3 acceptance.
-- Initial unpinned exploratory results: Fast 13,680 μs/10 renders, Super Fast 14,425 μs/10; RSS deltas were confounded by allocator/render-pool warm-up. 1,835,008-byte framebuffer size is a calculated 7-byte/pixel estimate, not RSS.
-- Phase 3 acceptance is pending the explicitly two-CPU-pinned final CI run. Rust locally unavailable; Actions is the verification authority.
+- Final two-CPU-pinned Actions run [50010162708](https://github.com/8dia479/SYLAVIS/actions/runs/50010162708) passed all jobs; host `nproc=4`, render process pinned to two allowed CPUs (0,1).
+- Pinned release measurement: 10 renders at 512×512: Fast 16,864 μs; Super Fast 17,570 μs. RSS Fast 7,408→7,412 KiB; Super Fast 4,052→7,408 KiB. Sequential RSS includes allocator/render-pool warm-up and is not a per-tier peak estimate. 1,835,008 bytes is the 7-byte/pixel framebuffer calculation, not RSS. Measurements are observations only; this sample does not show Super Fast winning wall-time.
+- Both Rust toolchains/full workspace regressions, CPU reference/preset benchmark, physics-render MCP test, Physics Phase 2, npm, upstream, STEP/OCCT, dependency-license audits and MCP 993/7 retry all passed. Final completion documentation checkpoint still needs its own full CI pass.
 
 ## Phase 2 — SS Physics 1 Drop
 
