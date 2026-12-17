@@ -20,7 +20,7 @@ pub enum Weather {
 }
 impl Weather {
     pub fn key(self) -> &'static str {
-        match self { Self::Clear => "clear", Self::Cloudy => "cloudy", Self::Overcast => "overcast", Self::Rain => "rain", Self::Snow => "snow", Self::Hail => "hail", Self::Storm => "storm", Self::Fog => "fog" }
+        match self { Self::Clear => "clear", Self::Cloudy => "cloudy", Self::Overcast => "overcast", Self::Rain => "rain", Self::Snow => "snow", Self::Hail => "hail", Self::Storm => "storm", Self::Hurricane => "hurricane", Self::Fog => "fog" }
     }
     pub fn parse(s: &str) -> Result<Self, String> {
         match s.to_ascii_lowercase().as_str() {
