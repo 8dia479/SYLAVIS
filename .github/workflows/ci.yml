@@ -303,10 +303,11 @@ jobs:
         shell: bash
         run: |
           runner_cpus=$(nproc)
-          echo "Runner logical CPU count: ${runner_cpus}"
-          echo "::notice title=Render benchmark runner CPUs::${runner_cpus}"
+          cpu_affinity=$(python3 -c 'import os; print(",".join(map(str, sorted(os.sched_getaffinity(0))[:2])))')
+          echo "Runner logical CPUs: ${runner_cpus}; benchmark pinned to exactly 2 allowed CPUs: ${cpu_affinity}"
+          echo "::notice title=Render benchmark CPU affinity::2 CPUs (${cpu_affinity}); host nproc=${runner_cpus}"
           set -o pipefail
-          cargo test --release --locked -p sculta-core benchmark_cpu_preview_tiers_time_and_rss -- --ignored --nocapture 2>&1 | tee /tmp/render-bench.log
+          taskset -c "${cpu_affinity}" cargo test --release --locked -p sculta-core benchmark_cpu_preview_tiers_time_and_rss -- --ignored --nocapture 2>&1 | tee /tmp/render-bench.log
           grep 'SS Render 2-vCPU benchmark' /tmp/render-bench.log | tee -a "$GITHUB_STEP_SUMMARY"
           while IFS= read -r line; do echo "::notice title=SS_RENDER_BENCH::${line}"; done < <(grep 'SS Render 2-vCPU benchmark' /tmp/render-bench.log)
           echo "Runner logical CPU count: $(nproc)" | tee -a "$GITHUB_STEP_SUMMARY"
