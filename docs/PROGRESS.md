@@ -6,7 +6,7 @@
 
 - Phase 3 approved; Phase 4+ remains explicitly out of scope.
 - Decision recorded in `docs/ARCHITECTURE.md`: extend existing CPU rasterizer to preserve compatibility; no third-party render dependency. Prototype implements CPU SuperFast/Fast tiers, explicit GPU-to-CPU fallback, legacy pixel comparison, quality-tier comparisons, physics-pose rendering API and MCP integration test.
-- CI now has a dedicated Ubuntu 2-vCPU job for exact legacy-reference comparison and release timing/process-RSS measurements of both presets. MCP exercises gravity-step-to-fast-preview pixel integration. First full validation is pending; local Rust tooling is not installed, so Actions remains the Rust authority.
+- Actions run [50006861026](https://github.com/8dia479/SYLAVIS/actions/runs/50006861026) passed the initial complete matrix: both Rust toolchains/workspace regressions, physics CI, new CPU render reference/preset benchmark, and MCP physics-to-render integration. Benchmark values were produced in the Actions summary, but are not exposed in the fetched check annotations. The benchmark step now emits a machine-readable notice and artifact for auditable measurements in the next run. Rust locally unavailable; Actions is the Rust verification authority.
 
 ## Phase 2 — SS Physics 1 Drop
 
