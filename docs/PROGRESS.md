@@ -15,4 +15,5 @@
 ## CI state and next action
 
 - Actions run [49938212408](https://github.com/8dia479/SYLAVIS/actions/runs/49938212408) passed the Rust 1.82/stable build, full workspace tests and Clippy; physics unit/integration tests and 2-vCPU benchmark; Cargo/npm licensing audits; npm, upstream, MCP 993/7, OCCT and path-guard checks.
-- That pass includes physics gravity/fall and basic checkpoint assertions. The first full run after adding explicit collision/repeatability assertions exposed an incorrect collision-test bound: the box center should settle at 0.5 (floor top plus box half-height), not 1.0. The expected non-penetration bound is corrected to 0.45. Re-run the full CI matrix; do not report Phase 2 complete until it passes.
+- The first full run after adding explicit collision/repeatability assertions exposed an incorrect collision-test bound: the box center should settle at 0.5 (floor top plus box half-height), not 1.0. The expected non-penetration bound is corrected to 0.45.
+- Final Actions run [50001523001](https://github.com/8dia479/SYLAVIS/actions/runs/50001523001) passed all checks: stable and Rust 1.82 full workspace tests/Clippy, physics dormancy/collision/repeatability and 2-vCPU benchmark, MCP 993/7 retry benchmark, Cargo/npm license audits, npm suite, upstream Sculta, STEP/OCCT and local-path guard. Phase 2 is complete. No Phase 3+ work started.
