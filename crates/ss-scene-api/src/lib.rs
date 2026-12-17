@@ -315,7 +315,10 @@ impl SceneApi {
         let Some(environment) = &mut self.environment else {
             return false;
         };
-        if environment.weather != ss_environment::Weather::Storm {
+        if !matches!(
+            environment.weather,
+            ss_environment::Weather::Storm | ss_environment::Weather::Hurricane
+        ) {
             return false;
         }
         environment.lightning_epoch = environment.lightning_epoch.wrapping_add(1);
