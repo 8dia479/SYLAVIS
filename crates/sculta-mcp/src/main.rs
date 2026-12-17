@@ -523,7 +523,7 @@ const TOOL_ARGUMENTS: &[(&str, &[&str])] = &[
     ("ss_batch", &["request"]),
     ("ss_failures", &["cursor", "limit", "offset"]),
     ("ss_undo", &[]),
-    ("ss_physics", &["command", "steps", "deterministic", "name"]),
+    ("ss_physics", &["command", "deterministic", "name", "steps"]),
 ];
 
 /// Refuse an argument the tool does not declare, so a typo (`stirct`) or an option the tool
