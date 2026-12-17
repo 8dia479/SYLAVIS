@@ -6,7 +6,9 @@
 
 - Phase 3 approved; Phase 4+ remains explicitly out of scope.
 - Decision recorded in `docs/ARCHITECTURE.md`: extend existing CPU rasterizer to preserve compatibility; no third-party render dependency. Prototype implements CPU SuperFast/Fast tiers, explicit GPU-to-CPU fallback, legacy pixel comparison, quality-tier comparisons, physics-pose rendering API and MCP integration test.
-- Actions run [50006861026](https://github.com/8dia479/SYLAVIS/actions/runs/50006861026) passed the initial complete matrix: both Rust toolchains/workspace regressions, physics CI, new CPU render reference/preset benchmark, and MCP physics-to-render integration. Benchmark values were produced in the Actions summary, but are not exposed in the fetched check annotations. The benchmark step now emits a machine-readable notice and artifact for auditable measurements in the next run. Rust locally unavailable; Actions is the Rust verification authority.
+- Actions run [50008035788](https://github.com/8dia479/SYLAVIS/actions/runs/50008035788) passed the full matrix: both Rust toolchains/workspace regressions, physics CI, CPU render reference/preset tests and benchmark, MCP physics-to-render integration, npm, upstream, STEP, and GPL-compatible license audit.
+- 2-vCPU runner release measurement (10 renders at 512×512): Fast 13,680 μs total; Super Fast 14,425 μs total. Process RSS: Fast 7,400→7,404 KiB; Super Fast 4,044→7,400 KiB. The 1,835,008-byte working-set figure is the calculated 7-byte/pixel framebuffer estimate, not RSS; sequential RSS values include allocator/render-pool warm-up and cannot establish per-tier peak-memory advantage. Benchmark job emits measurements as check annotations and uploads its log.
+- Phase 3 acceptance matrix currently passes. Before closure, confirm the final doc/checkpoint commit's full CI and record the runner's logical CPU evidence. Rust locally unavailable; Actions remains the verification authority.
 
 ## Phase 2 — SS Physics 1 Drop
 

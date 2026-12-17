@@ -129,8 +129,7 @@ Current hardware support is CPU-only; requesting GPU deterministically resolves 
 The API keeps the legacy preview default. A render adapter can consume `ss-physics` body transforms
 through `render_translated_mesh_png_bytes`; a MCP integration test checks that a gravity-stepped body
 changes Fast-preview reference pixels. CI reference-image comparisons preserve legacy bytes and assert
-tier output changes. 2-vCPU Actions measures tier timing, process RSS before/after, and reports a
-7-byte-per-pixel framebuffer working-set calculation as an estimate, not an RSS measurement.
+tier output changes. Actions run [50008035788](https://github.com/8dia479/SYLAVIS/actions/runs/50008035788) measured 10 release renders at 512×512: Fast 13,680 μs total; Super Fast 14,425 μs total. Reported RSS before/after was Fast 7,400/7,404 KiB and Super Fast 4,044/7,400 KiB (process allocator/render-pool warm-up makes these sequential RSS deltas unsuitable for claiming a quality-tier memory advantage). The 1,835,008-byte figure is the 7-byte-per-pixel framebuffer working-set estimate, not measured RSS. These are measurements from one shared Actions runner, not a performance guarantee.
 
 ## Not approved
 

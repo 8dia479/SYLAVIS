@@ -42,7 +42,8 @@ Phase 1 passed Actions run [49800294119](https://github.com/8dia479/SYLAVIS/acti
 - [x] Implement CPU Super Fast simple shadow and Fast shadow/reflection tiers, preserving the legacy default.
 - [x] Define unsupported hardware fallback to CPU and test it.
 - [x] Add reference output, physics-pose integration, timing/RSS measurements and 2-vCPU CI benchmark job.
-- [ ] Pass full Phase 1–2 regressions and all Phase 3 rendering checks in CI; record measurement results in architecture/progress.
+- [x] Pass full Phase 1–2 regressions and all Phase 3 rendering checks in CI; record measured timing/RSS and estimate caveats in architecture/progress (run 50008035788).
+- [ ] Final CI on the Phase 3 completion documentation checkpoint; confirm 2-vCPU runner details.
 
 ## Future phases (not approved)
 

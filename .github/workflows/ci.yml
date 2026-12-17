@@ -302,7 +302,9 @@ jobs:
       - name: Measure render time and process RSS on the 2-vCPU runner
         shell: bash
         run: |
-          nproc
+          runner_cpus=$(nproc)
+          echo "Runner logical CPU count: ${runner_cpus}"
+          echo "::notice title=Render benchmark runner CPUs::${runner_cpus}"
           set -o pipefail
           cargo test --release --locked -p sculta-core benchmark_cpu_preview_tiers_time_and_rss -- --ignored --nocapture 2>&1 | tee /tmp/render-bench.log
           grep 'SS Render 2-vCPU benchmark' /tmp/render-bench.log | tee -a "$GITHUB_STEP_SUMMARY"
