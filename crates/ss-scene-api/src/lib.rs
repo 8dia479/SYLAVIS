@@ -121,6 +121,7 @@ pub enum BatchAction {
     AddCollisionMove {
         translation: [f32; 3],
     },
+    SetWeather { weather: String, #[serde(default)] wind_speed: Option<f32> },
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BatchRequest {
@@ -172,6 +173,7 @@ pub struct SceneApi {
     physics_undo: Vec<Option<Checkpoint>>,
     material_library: ss_material::MaterialLibrary,
     material_project_id: String,
+    environment: Option<ss_environment::Environment>,
 }
 impl SceneApi {
     pub fn revision(&self) -> u64 {
@@ -234,6 +236,41 @@ impl SceneApi {
     }
     pub fn physics_stats(&self) -> Option<PhysicsStats> {
         self.physics.as_ref().map(|world| world.borrow().stats())
+    }
+    pub fn environment_initialized(&self) -> bool { self.environment.is_some() }
+    pub fn environment_stats(&self) -> Option<serde_json::Value> { self.environment.as_ref().map(ss_environment::Environment::stats_json) }
+    pub fn add_vegetation(&mut self, instance: ss_environment::VegetationInstance) -> Result<(), String> {
+        self.environment.get_or_insert_with(Default::default).add_vegetation(instance)
+    }
+    pub fn environment_apply_to_mesh(&self, object_id: &str, mesh: &mut sculta_core::mesh::PolyMesh) -> Result<(), String> {
+        let object = self.objects.get(object_id).ok_or_else(|| format!("unknown object '{object_id}'"))?;
+        let Some(environment) = &self.environment else { return Ok(()); };
+        let weather = object.properties.get("environment.weather").and_then(Value::as_str)
+            .and_then(|s| ss_environment::Weather::parse(s).ok()).unwrap_or(environment.weather);
+        let mut local = environment.clone();
+        local.weather = weather;
+        local.apply_to_mesh(mesh);
+        Ok(())
+    }
+    pub fn environment_wind_displacement(&self, vegetation_id: &str, time_seconds: f32) -> Option<[f32; 3]> {
+        let environment = self.environment.as_ref()?;
+        let instance = environment.vegetation.get(vegetation_id)?;
+        if !time_seconds.is_finite() { return None; }
+        let phase = time_seconds * (1.2 + environment.wind.speed * 0.08) + instance.seed as f32 * 0.001;
+        let amplitude = (environment.wind.speed * 0.015 + environment.wind.gust * 0.08) * instance.scale;
+        Some([environment.wind.direction[0] * amplitude * phase.sin(), 0.0, environment.wind.direction[1] * amplitude * phase.sin()])
+    }
+    /// High-cost precipitation/particle coupling is only opt-in after the physics module exists.
+    pub fn environment_enable_physics_coupling(&mut self, enabled: bool) -> bool {
+        if enabled && self.physics.is_none() { return false; }
+        let Some(environment) = &mut self.environment else { return false; };
+        environment.physical_particles_enabled = enabled;
+        true
+    }
+    pub fn environment_tick_lightning(&mut self) -> bool {
+        let Some(environment) = &mut self.environment else { return false; };
+        if environment.weather != ss_environment::Weather::Storm { return false; }
+        environment.lightning_epoch = environment.lightning_epoch.wrapping_add(1); true
     }
     pub fn set_material_project_id(&mut self, project_id: impl Into<String>) -> bool {
         let project_id = project_id.into();
@@ -467,6 +504,13 @@ impl SceneApi {
                 failure(id, code, false, "SYNC_SCENE_AND_REFRESH_SELECTION")
             })
             .collect::<Vec<_>>();
+        let weather_resolution = match &req.action {
+            BatchAction::SetWeather { weather, wind_speed } => Some(ss_environment::Weather::parse(weather).and_then(|weather| {
+                if wind_speed.is_some_and(|v| !v.is_finite() || !(0.0..=100.0).contains(&v)) { return Err("wind_speed must be finite and in [0,100]".into()); }
+                Ok((weather, *wind_speed))
+            })),
+            _ => None,
+        };
         let preset_resolution = match &req.action {
             BatchAction::ApplyPreset { preset, overrides } => Some(self.material_library.resolve(
                 if self.material_project_id.is_empty() {
@@ -608,6 +652,18 @@ impl SceneApi {
                         .insert("physics.translation".into(), serde_json::json!(moved));
                     successes += 1;
                 }
+                BatchAction::SetWeather { weather, wind_speed } => match weather_resolution.as_ref() {
+                    Some(Ok((resolved_weather, resolved_wind))) => {
+                        let environment = self.environment.get_or_insert_with(Default::default);
+                        environment.set_weather(*resolved_weather);
+                        if let Some(speed) = resolved_wind { environment.wind.speed = *speed; }
+                        o.properties.insert("environment.weather".into(), Value::String(serde_json::to_value(resolved_weather).unwrap_or(Value::String(weather.to_ascii_lowercase())).as_str().unwrap_or(weather).to_owned()));
+                        if let Some(speed) = wind_speed { o.properties.insert("environment.wind_speed".into(), serde_json::json!(speed)); }
+                        successes += 1;
+                    }
+                    Some(Err(error)) => failures.push(failure(id, "INVALID_WEATHER", false, error.clone())),
+                    None => failures.push(failure(id, "INVALID_WEATHER", false, "WEATHER_REQUIRED")),
+                },
                 _ => failures.push(failure(id, "INVALID_ACTION", false, "FIX_ACTION")),
             }
         }

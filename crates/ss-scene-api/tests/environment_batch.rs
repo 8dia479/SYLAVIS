@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+use ss_scene_api::{BatchAction, BatchRequest, ObjectRecord, SceneApi, Selector};
+use std::collections::{BTreeMap, BTreeSet};
+fn obj(id: &str, locked: bool) -> ObjectRecord { ObjectRecord { id:id.into(), name:id.into(), group:Some("weather-targets".into()), tags:BTreeSet::new(), object_type:"MESH".into(), properties:BTreeMap::new(), locked } }
+fn request(operation: &str, retry_of: Option<&str>, ids: Vec<&str>) -> BatchRequest { BatchRequest { operation_id:operation.into(), idempotency_key:None, retry_of:retry_of.map(str::to_owned), expected_scene_revision:None, dry_run:false, select:Selector { ids:ids.into_iter().map(str::to_owned).collect(), ..Default::default() }, action:BatchAction::SetWeather { weather:"rain".into(), wind_speed:Some(7.0) } } }
+#[test]
+fn weather_batch_is_lazy_per_target_and_retries_only_failed_targets() {
+    let mut api=SceneApi::default();
+    api.upsert(obj("a",false)); api.upsert(obj("b",true));
+    assert!(!api.environment_initialized());
+    let first=api.apply(request("weather",None,vec!["a","b"]));
+    assert_eq!((first.succeeded,first.failed),(1,1));
+    assert!(api.environment_initialized());
+    assert_eq!(first.failures[0].object_id,"b");
+    api.upsert(obj("b",false));
+    let retry=api.apply(request("weather-retry",Some("weather"),vec!["a","b"]));
+    assert_eq!((retry.matched,retry.succeeded,retry.failed),(1,1,0));
+    assert_eq!(api.objects()["b"].properties["environment.weather"],"rain");
+    assert_eq!(api.environment_stats().unwrap()["wind"]["speed"],7.0);
+}
+#[test]
+fn invalid_weather_fails_closed_without_initializing_environment() {
+    let mut api=SceneApi::default(); api.upsert(obj("a",false));
+    let report=api.apply(request("invalid",None,vec!["a"]));
+    assert_eq!(report.failed,1); assert_eq!(report.failures[0].code,"INVALID_WEATHER");
+    assert!(!api.environment_initialized());
+}

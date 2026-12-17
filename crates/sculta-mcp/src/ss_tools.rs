@@ -79,6 +79,20 @@ pub fn handle(
             }))
             .map_err(|e| format!("ERR: encode failures: {e}"))
         }
+        "ss_environment" => {
+            let command = args.get("command").and_then(Value::as_str).ok_or("ERR: command is required")?;
+            match command {
+                "stats" => serde_json::to_string(&api.environment_stats()).map_err(|e| format!("ERR: encode environment stats: {e}")),
+                "add_vegetation" => {
+                    let instance: ss_environment::VegetationInstance = serde_json::from_value(args.get("instance").cloned().ok_or("ERR: instance is required")?)
+                        .map_err(|e| format!("ERR: invalid vegetation instance: {e}"))?;
+                    api.add_vegetation(instance.clone())?;
+                    serde_json::to_string(&json!({"status":"ok","instance":instance})).map_err(|e| format!("ERR: encode vegetation: {e}"))
+                }
+                "lightning" => if api.environment_tick_lightning() { Ok("OK lightning tick".into()) } else { Err("ERR: lightning requires active storm weather".into()) },
+                _ => Err("ERR: command must be stats, add_vegetation, or lightning".into()),
+            }
+        }
         "ss_physics" => {
             let command = args
                 .get("command")
@@ -216,6 +230,7 @@ fn validate_arguments(name: &str, args: &Value) -> Result<(), String> {
         "ss_sync" => &["locked_ids"],
         "ss_undo" => &[],
         "ss_physics" => &["command", "steps", "deterministic", "name"],
+        "ss_environment" => &["command", "instance"],
         "ss_batch" => &["request"],
         "ss_failures" => &["cursor", "limit", "offset"],
         _ => return Err(format!("ERR: unknown SS tool '{name}'")),

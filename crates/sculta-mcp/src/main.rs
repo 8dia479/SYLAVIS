@@ -175,6 +175,11 @@ fn tools_schema() -> Value {
             "inputSchema": {"type":"object","properties":{"command":{"type":"string","enum":["enable","step","checkpoint","restore","stats"]},"steps":{"type":"integer"},"deterministic":{"type":"boolean"},"name":{"type":"string"}},"required":["command"]}
         },
         {
+            "name": "ss_environment",
+            "description": "Inspect lazy procedural weather, add shared-prototype vegetation instances, or advance storm lightning; apply SET_WEATHER through ss_batch selectors and retries.",
+            "inputSchema": {"type":"object","properties":{"command":{"type":"string","enum":["stats","add_vegetation","lightning"]},"instance":{"type":"object"}},"required":["command"]}
+        },
+        {
             "name": "ss_undo",
             "description": "Undo the most recent SS metadata batch.",
             "inputSchema": {"type":"object","properties":{}}
@@ -524,6 +529,7 @@ const TOOL_ARGUMENTS: &[(&str, &[&str])] = &[
     ("ss_failures", &["cursor", "limit", "offset"]),
     ("ss_undo", &[]),
     ("ss_physics", &["command", "deterministic", "name", "steps"]),
+    ("ss_environment", &["command", "instance"]),
 ];
 
 /// Refuse an argument the tool does not declare, so a typo (`stirct`) or an option the tool
@@ -648,7 +654,7 @@ fn handle_tool_call_result(scene: &mut Scene, name: &str, args: &Value) -> Resul
             export_paths(scene, &paths, options, Vec::new())
         }
         other => Err(format!(
-            "ERR: unknown tool '{other}' (valid: eval, inspect, tx, export, ss_sync, ss_batch, ss_failures, ss_undo, ss_physics)"
+            "ERR: unknown tool '{other}' (valid: eval, inspect, tx, export, ss_sync, ss_batch, ss_failures, ss_undo, ss_physics, ss_environment)"
         )),
     }
 }
@@ -996,6 +1002,40 @@ mod tests {
         assert_eq!(mesh.materials[0].name, "ASPHALT_WET_OLD");
         assert_eq!(api.material_cache_stats().misses, 1);
         assert_eq!(api.material_cache_stats().hits, 1, "mesh application reuses batch resolution cache");
+    }
+
+    #[test]
+    fn environment_is_lazy_and_weather_changes_phase3_pixels_on_phase4_material() {
+        use std::collections::{BTreeMap, BTreeSet};
+        let mut api = SceneApi::default();
+        assert!(!api.environment_initialized(), "unused Environment module must not initialize");
+        api.upsert(ss_scene_api::ObjectRecord { id: "road".into(), name: "Road".into(), group: Some("surface".into()), tags: BTreeSet::new(), object_type: "MESH".into(), properties: BTreeMap::new(), locked: false });
+        let material = api.apply(ss_scene_api::BatchRequest { operation_id: "material".into(), idempotency_key: None, retry_of: None, expected_scene_revision: None, dry_run: false, select: ss_scene_api::Selector { ids: vec!["road".into()], ..Default::default() }, action: ss_scene_api::BatchAction::ApplyPreset { preset: "CONCRETE_DRY".into(), overrides: BTreeMap::new() } });
+        assert_eq!(material.succeeded, 1);
+        let report = api.apply(ss_scene_api::BatchRequest { operation_id: "rain".into(), idempotency_key: None, retry_of: None, expected_scene_revision: None, dry_run: false, select: ss_scene_api::Selector { ids: vec!["road".into()], ..Default::default() }, action: ss_scene_api::BatchAction::SetWeather { weather: "rain".into(), wind_speed: None } });
+        assert_eq!((report.succeeded, report.failed), (1, 0));
+        assert!(api.environment_initialized());
+        let mut wet = sculta_core::primitives::make_box(2.0, 0.2, 1.0, 0);
+        api.apply_material_to_mesh("road", &mut wet).unwrap();
+        let mut dry = sculta_core::primitives::make_box(2.0, 0.2, 1.0, 0);
+        api.apply_material_to_mesh("road", &mut dry).unwrap();
+        api.environment_apply_to_mesh("road", &mut wet).unwrap();
+        assert_ne!(wet.materials[0].color, dry.materials[0].color);
+        assert!(wet.materials[0].roughness < dry.materials[0].roughness);
+        let options = sculta_core::render::PreviewOptions { tier: sculta_core::render::RenderTier::Fast, ..Default::default() };
+        let rain_pixels = sculta_core::render::render_view_png_with_options(&wet, 256, "iso", options).unwrap();
+        let dry_pixels = sculta_core::render::render_view_png_with_options(&dry, 256, "iso", options).unwrap();
+        assert_ne!(rain_pixels, dry_pixels, "weather over a Phase 4 material must affect Phase 3 pixels");
+    }
+
+    #[test]
+    fn environment_vegetation_tool_is_lazy_until_used() {
+        let mut api=SceneApi::default(); let mut scene=Scene::new();
+        assert!(!api.environment_initialized());
+        let result=handle_ss_tool_call(&mut api,&mut scene,"ss_environment",&json!({"command":"add_vegetation","instance":{"id":"tree-1","species":"oak","position":[0.0,0.0,0.0],"scale":1.0,"seed":42}}));
+        assert!(!result.is_error, "{}", result.text);
+        assert!(api.environment_initialized());
+        assert_eq!(api.environment_stats().unwrap()["vegetation_instances"],1);
     }
 
     #[test]

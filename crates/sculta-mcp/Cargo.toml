@@ -13,6 +13,7 @@ path = "src/main.rs"
 sculta-core = { path = "../sculta-core" }
 sculta-lang = { path = "../sculta-lang" }
 ss-scene-api = { path = "../ss-scene-api" }
+ss-environment = { path = "../ss-environment" }
 serde_json = "1.0"
 
 [lints]
