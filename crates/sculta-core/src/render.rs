@@ -2526,15 +2526,47 @@ mod camera_tests {
     fn benchmark_cpu_preview_tiers_time_and_rss() {
         use std::time::Instant;
         let mesh = make_box(1.0, 1.0, 1.0, 1);
-        let read_rss = || std::fs::read_to_string("/proc/self/status").ok().and_then(|s| s.lines().find(|l| l.starts_with("VmRSS:")).and_then(|l| l.split_whitespace().nth(1)?.parse::<usize>().ok()));
-        for tier in [RenderTier::SuperFast, RenderTier::Fast] {
-            let before = read_rss();
+        let renders_per_sample = 5;
+        let sample_count = 31;
+        let render_batch = |tier| {
             let start = Instant::now();
-            let mut output_bytes = 0;
-            for _ in 0..10 { output_bytes += render_view_png_with_options(&mesh, 512, "iso", PreviewOptions { tier, ..PreviewOptions::default() }).unwrap().len(); }
-            let elapsed = start.elapsed().as_micros();
-            let after = read_rss();
-            eprintln!("SS Render 2-vCPU benchmark: tier={tier:?} iterations=10 size=512x512 elapsed_us={elapsed} rss_before_kib={before:?} rss_after_kib={after:?} output_bytes_total={output_bytes} framebuffer_working_set_estimate_bytes={}", 512usize*512*7);
+            let mut output_bytes = 0usize;
+            for _ in 0..renders_per_sample {
+                let png = render_view_png_with_options(&mesh, 512, "iso", PreviewOptions { tier, ..PreviewOptions::default() }).unwrap();
+                output_bytes += png.len();
+                std::hint::black_box(png);
+            }
+            (start.elapsed().as_micros(), output_bytes)
+        };
+        let read_rss_kib = || std::fs::read_to_string("/proc/self/status").ok().and_then(|s| s.lines().find(|l| l.starts_with("VmRSS:")).and_then(|l| l.split_whitespace().nth(1)?.parse::<usize>().ok()));
+
+        // Warm both paths and the thread-local framebuffer before taking RSS or timing samples.
+        for round in 0..6 {
+            let order = if round % 2 == 0 { [RenderTier::SuperFast, RenderTier::Fast] } else { [RenderTier::Fast, RenderTier::SuperFast] };
+            for tier in order { std::hint::black_box(render_batch(tier)); }
+        }
+        let rss_start_kib = read_rss_kib();
+        let (mut super_fast, mut fast) = (Vec::with_capacity(sample_count), Vec::with_capacity(sample_count));
+        let mut output_bytes = 0usize;
+        for round in 0..sample_count {
+            let order = if round % 2 == 0 { [RenderTier::SuperFast, RenderTier::Fast] } else { [RenderTier::Fast, RenderTier::SuperFast] };
+            for tier in order {
+                let (elapsed, bytes) = render_batch(tier);
+                output_bytes += bytes;
+                match tier { RenderTier::SuperFast => super_fast.push(elapsed), RenderTier::Fast => fast.push(elapsed), RenderTier::Legacy => unreachable!() }
+            }
+        }
+        let rss_end_kib = read_rss_kib();
+        let stats = |samples: &mut Vec<u128>| {
+            samples.sort_unstable();
+            let median = samples[samples.len()/2];
+            let mut deviations: Vec<u128> = samples.iter().map(|v| v.abs_diff(median)).collect();
+            deviations.sort_unstable();
+            (samples[0], samples[samples.len()/4], median, samples[samples.len()*3/4], *samples.last().unwrap(), deviations[deviations.len()/2])
+        };
+        for (tier, samples) in [(RenderTier::SuperFast, &mut super_fast), (RenderTier::Fast, &mut fast)] {
+            let (min, q1, median, q3, max, mad) = stats(samples);
+            eprintln!("SS Render 2-vCPU benchmark: tier={tier:?} paired_samples={sample_count} renders_per_sample={renders_per_sample} size=512x512 median_us={median} q1_us={q1} q3_us={q3} min_us={min} max_us={max} mad_us={mad} rss_after_warmup_kib={rss_start_kib:?} rss_end_kib={rss_end_kib:?} output_bytes_total={output_bytes} framebuffer_working_set_estimate_bytes={}", 512usize*512*7);
         }
     }
 

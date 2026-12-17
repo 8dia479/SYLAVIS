@@ -112,6 +112,13 @@ runner. Phase 2 completion evidence is maintained in `docs/PROGRESS.md`.
 
 ## Phase 3 — SS Render Super Fast / Fast
 
+Phase 4 follow-up benchmark investigation: the initial timing's Fast result was ~5% below Super
+Fast even though Fast executes a 10-pixel shadow vs 6 and also clones/scans the frame for reflection.
+This points to measurement effects (only one short block per tier, fixed tier order, lazy pool/allocator
+warm-up, shared-runner contention), not a code path with lower Fast work. Phase 4 replaces that test
+with paired alternating samples, explicit warm-up, and median plus spread; no renderer optimization is
+justified until those repeatable measurements confirm a real regression.
+
 Phase 3 is approved; Phase 4+ is not. Existing Sculta preview behavior and output remain the default.
 **Decision — extend the existing CPU renderer; do not replace it.** The prototype shares its indexed
 triangle rasterization, z-buffer, PNG encoder, and default shading path with Sculta. The legacy preset

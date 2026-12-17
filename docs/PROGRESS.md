@@ -2,7 +2,13 @@
 
 # SYLAVIS progress
 
-## Phase 3 — SS Render Super Fast / Fast (approved scope)
+## Phase 4 — SS Material v1 (approved scope)
+
+- Phase 4 is approved; Phase 5+ remains explicitly not approved.
+- First task: investigate Phase 3's surprising one-sample timing where Fast beat Super Fast despite extra reflection work. Code predicts Fast has strictly more shadow/reflection work; likely sources are benchmark variance and fixed tier ordering/warm-up. Replace with warmed, alternating paired samples and median/spread on the two-CPU-pinned runner before drawing conclusions.
+- Material preset format/deployment decision, PBR contract, metadata/provenance validation, batch application/retry/cache, and renderer integration are in progress.
+
+## Phase 3 — SS Render Super Fast / Fast
 
 - Phase 3 approved; Phase 4+ remains explicitly out of scope.
 - Decision recorded in `docs/ARCHITECTURE.md`: extend existing CPU rasterizer to preserve compatibility; no third-party render dependency. Prototype implements CPU SuperFast/Fast tiers, explicit GPU-to-CPU fallback, legacy pixel comparison, quality-tier comparisons, physics-pose rendering API and MCP integration test.
