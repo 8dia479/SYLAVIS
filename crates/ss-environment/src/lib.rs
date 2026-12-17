@@ -138,12 +138,14 @@ mod tests {
     #[test]
     fn fog_scatters_and_lightning_flashes_material_emission() {
         let mut fog_mesh = sculta_core::primitives::make_box(1.0, 1.0, 1.0, 0);
+        fog_mesh.materials.push(sculta_core::mesh::Material::default());
         let original = fog_mesh.materials[0].color;
         let mut fog = Environment::default();
         fog.set_weather(Weather::Fog);
         fog.apply_to_mesh(&mut fog_mesh);
         assert_ne!(fog_mesh.materials[0].color, original);
         let mut lightning_mesh = sculta_core::primitives::make_box(1.0, 1.0, 1.0, 0);
+        lightning_mesh.materials.push(sculta_core::mesh::Material::default());
         let mut storm = Environment::default();
         storm.set_weather(Weather::Storm);
         storm.lightning_epoch = 1;
