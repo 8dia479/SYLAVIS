@@ -2,7 +2,7 @@
 
 # SYLAVIS roadmap
 
-Authorized scope: Phase 0–4. Phase 5+ is not approved and must not be started.
+Authorized scope: Phase 0–5A. Phase 5B+ is not approved and must not be started.
 
 ## Phase 0 — Sculta investigation and repository foundation
 
@@ -55,6 +55,15 @@ Phase 1 passed Actions run [49800294119](https://github.com/8dia479/SYLAVIS/acti
 - [x] Render preset color/roughness/metallic values as actual pixels; retain Phase 3 legacy defaults.
 - [x] Pass full Phase 1–3 regression, license and material CI matrix and record paired benchmark medians/spread. Latest full run: [50079365210](https://github.com/8dia479/SYLAVIS/actions/runs/50079365210); final docs checkpoint CI is run after this closure update.
 
+## Phase 5A — SS Environment (approved)
+
+- [x] Compare shared wind-field/vegetation instance records with per-object physics/skeleton state; select compact procedural records and document rationale.
+- [x] Add lazy Environment state and selector-based `SET_WEATHER` with per-target failure provenance/retry.
+- [x] Implement procedural rain wetness, snow/hail accumulation, wind sway, fog scattering response, cloud illumination and lightning emission; keep expensive physics coupling opt-in and gated on initialized `ss-physics`.
+- [x] Expose `ADD_VEGETATION`/wind data and environment status over MCP.
+- [x] Integrate tests for lazy initialization and Phase 3/4 material pixels under weather.
+- [ ] Pass complete Phase 1–4 regression, GPL-compatible dependency audit and Phase 5A CI on final commit.
+
 ## Future phases (not approved)
 
-Phase 5 and later—environments, animation/rigging and additional physics/render/material systems—remain unapproved. Stop after Phase 4 closure and report.
+Phase 5B and later remain unapproved. Stop after Phase 5A closure and report.

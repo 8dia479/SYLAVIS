@@ -168,7 +168,32 @@ Blinn–Phong/Fresnel highlight; callers can explicitly enable it for default-va
 Phase 3 preview entry points reflect material values without changing default Sculta pixels. Tests
 check color, metallic and roughness pixel changes through actual material preset application.
 
+## Phase 5A — SS Environment (approved)
+
+### Environment and vegetation representation decision
+
+Use a lazily allocated `ss-environment` module in SceneApi. `SET_WEATHER` resolves localized weather
+names and applies per selected object through the existing selector, per-target failures, idempotency and
+failed-only retry path. The module is absent until weather or vegetation is used. Store weather per target
+as durable scene metadata; shared Environment holds procedural wind/weather state and deterministic
+vegetation instances.
+
+For vegetation choose compact instances (stable ID, species/prototype key, position, scale, seed) that
+reference shared species geometry. This avoids duplicating mesh payload per plant. Wind is one compact
+scene-level vector field (direction, speed, gust, seed); deterministic analytic sway offsets are evaluated
+from instance seed and time. This is simpler and cheaper than per-instance dynamic skeleton/bone arrays,
+while allowing future prototype-level instancing. Keep precipitation, wetness, snow, fog/light scattering
+and lightning procedural/material-driven by default. High-cost particle/rigid-body coupling is explicit
+opt-in and refuses activation until `ss-physics` is initialized. No third-party dependencies or downloaded
+environment assets are introduced.
+
+The CPU preview consumes weather through material response: rain/storm darken and lower roughness (wet),
+snow/hail lighten and raise roughness (accumulation/ice), clouds reduce illumination, fog desaturates and
+blends toward a scatter color, and odd storm lightning epochs add transient emission. Wind sway is
+available as deterministic data to scene/renderer adapters. Tests cover weather batch retries/laziness and
+materialized-weather pixels in the Phase 3 renderer. Existing clear-weather legacy pixels remain unchanged.
+
 ## Not approved
 
-Phase 5 and later—including animation/rigging, environments and further renderer/physics/material
+Phase 5B and later—including advanced environments, animation/rigging and additional renderer/physics/material
 features—remain unapproved.
