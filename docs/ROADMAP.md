@@ -50,10 +50,10 @@ Phase 1 passed Actions run [49800294119](https://github.com/8dia479/SYLAVIS/acti
 - [x] Compare preset format/deployment options; select embedded, versioned JSON and document rationale.
 - [x] Define PBR v1 and metadata (ID, tags, shared base asset reference, override allowlist, provenance/license).
 - [x] Create shared CC0 procedural base reference and lightweight ASPHALT_WET_OLD / CONCRETE_DRY presets with parameter/seed variations.
-- [ ] Implement validated material library, commercial-license allowlist, project-scoped cache and batch preset resolution.
-- [ ] Apply multi-target preset batches and preserve prior-failure-only retries.
-- [ ] Render preset color/roughness/metallic values as actual pixels; retain Phase 3 legacy defaults.
-- [ ] Run full Phase 1–3 regression, license and material CI matrix; record paired benchmark medians/spread and close Phase 4 only after pass.
+- [x] Implement validated material library, commercial-license allowlist, project-scoped cache and batch preset resolution.
+- [x] Apply multi-target preset batches and preserve prior-failure-only retries.
+- [x] Render preset color/roughness/metallic values as actual pixels; retain Phase 3 legacy defaults.
+- [x] Pass full Phase 1–3 regression, license and material CI matrix and record paired benchmark medians/spread. Latest full run: [50079365210](https://github.com/8dia479/SYLAVIS/actions/runs/50079365210); final docs checkpoint CI is run after this closure update.
 
 ## Future phases (not approved)
 
