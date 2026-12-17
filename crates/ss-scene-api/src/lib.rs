@@ -557,11 +557,13 @@ impl SceneApi {
             BatchAction::SetWeather {
                 weather,
                 wind_speed,
-            } => Some(ss_environment::Weather::parse(weather).and_then(|weather| {
-                if wind_speed.is_some_and(|v| !v.is_finite() || !(0.0..=100.0).contains(&v)) {
-                    return Err("wind_speed must be finite and in [0,100]".into());
+            } => Some(ss_environment::Weather::parse(weather).and_then(|resolved| {
+                if let Some(speed) = *wind_speed {
+                    if !speed.is_finite() || !(0.0..=100.0).contains(&speed) {
+                        return Err("wind_speed must be finite and in [0,100]".to_owned());
+                    }
                 }
-                Ok((weather, *wind_speed))
+                Ok((resolved, *wind_speed))
             })),
             _ => None,
         };
@@ -718,13 +720,7 @@ impl SceneApi {
                         }
                         o.properties.insert(
                             "environment.weather".into(),
-                            Value::String(
-                                serde_json::to_value(resolved_weather)
-                                    .unwrap_or(Value::String(weather.to_ascii_lowercase()))
-                                    .as_str()
-                                    .unwrap_or(weather)
-                                    .to_owned(),
-                            ),
+                            Value::String(resolved_weather.key().to_owned()),
                         );
                         if let Some(speed) = wind_speed {
                             o.properties

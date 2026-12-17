@@ -6,7 +6,7 @@
 
 - Phase 5A is approved; Phase 5B+ remains explicitly not approved.
 - Selected a lazy Environment module, per-object weather metadata through batch `SET_WEATHER`, compact shared-prototype vegetation instances, and one deterministic scene wind field. Decision rationale: `docs/ARCHITECTURE.md`.
-- First CI failed rapidly because the initial commit lacked the new crate's lockfile entries; the formatter job added them in commit `8786aaa`. The next run must verify the lock-consistent code, including material-weather pixels, failed-only retry, lazy module initialization, and full Phase 1–4 regression. Do not push during its render benchmark.
+- First CI exposed an E0308 in the weather implementation (the initial run also needed generated Cargo.lock entries, added by CI in `8786aaa`). Simplified wind validation and canonical weather-key serialization to remove ambiguous borrowed Option/serde conversions. The next run must validate these fixes, material-weather pixels, failed-only retries, lazy initialization and full Phase 1–4 regression. Do not push during its render benchmark.
 
 - Phase 4 is approved; Phase 5+ remains explicitly not approved.
 - Resolved benchmark cancellation: `.github/workflows/ci.yml` used ref concurrency with `cancel-in-progress: true`; set it false so new CI runs serialize without killing an active measurement. Paired benchmark and full CI completed in run [50077890927](https://github.com/8dia479/SYLAVIS/actions/runs/50077890927), with no intervening push.

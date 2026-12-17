@@ -44,6 +44,25 @@ fn weather_batch_is_lazy_per_target_and_retries_only_failed_targets() {
     assert_eq!((retry.matched, retry.succeeded, retry.failed), (1, 1, 0));
     assert_eq!(api.objects()["b"].properties["environment.weather"], "rain");
     assert_eq!(api.environment_stats().unwrap()["wind"]["speed"], 7.0);
+    api.add_vegetation(ss_environment::VegetationInstance {
+        id: "tree".into(),
+        species: "oak".into(),
+        position: [0.0, 0.0, 0.0],
+        scale: 1.0,
+        seed: 4,
+    })
+    .unwrap();
+    assert!(api
+        .environment_wind_displacement("tree", 1.0)
+        .unwrap()[0]
+        .abs()
+        > 0.0);
+    assert!(
+        !api.environment_enable_physics_coupling(true),
+        "heavy coupling requires an explicitly initialized physics module"
+    );
+    api.physics_enable();
+    assert!(api.environment_enable_physics_coupling(true));
 }
 #[test]
 fn invalid_weather_fails_closed_without_initializing_environment() {
