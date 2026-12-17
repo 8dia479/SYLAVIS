@@ -970,6 +970,35 @@ mod tests {
     use super::*;
 
     #[test]
+    fn batch_applied_material_preset_reaches_fast_render_pixels() {
+        use std::collections::{BTreeMap, BTreeSet};
+        let mut api = SceneApi::default();
+        api.set_material_project_id("project-road");
+        api.upsert(ss_scene_api::ObjectRecord {
+            id: "part:road".into(), name: "Road".into(), group: Some("roads".into()),
+            tags: BTreeSet::from(["surface".into()]), object_type: "MESH".into(),
+            properties: BTreeMap::new(), locked: false,
+        });
+        let report = api.apply(ss_scene_api::BatchRequest {
+            operation_id: "wet-asphalt".into(), idempotency_key: None, retry_of: None,
+            expected_scene_revision: None, dry_run: false,
+            select: ss_scene_api::Selector { ids: vec!["part:road".into()], ..Default::default() },
+            action: ss_scene_api::BatchAction::ApplyPreset { preset: "ASPHALT_WET_OLD".into(), overrides: BTreeMap::new() },
+        });
+        assert_eq!((report.succeeded, report.failed), (1, 0));
+        let mut mesh = sculta_core::primitives::make_box(2.0, 0.2, 1.0, 0);
+        api.apply_material_to_mesh("part:road", &mut mesh).unwrap();
+        let baseline = sculta_core::primitives::make_box(2.0, 0.2, 1.0, 0);
+        let options = sculta_core::render::PreviewOptions { tier: sculta_core::render::RenderTier::Fast, ..Default::default() };
+        let rendered = sculta_core::render::render_view_png_with_options(&mesh, 256, "iso", options).unwrap();
+        let unmaterialed = sculta_core::render::render_view_png_with_options(&baseline, 256, "iso", options).unwrap();
+        assert_ne!(rendered, unmaterialed, "batch preset PBR values must be visible in the Phase 3 renderer");
+        assert_eq!(mesh.materials[0].name, "ASPHALT_WET_OLD");
+        assert_eq!(api.material_cache_stats().misses, 1);
+        assert_eq!(api.material_cache_stats().hits, 1, "mesh application reuses batch resolution cache");
+    }
+
+    #[test]
     fn physics_body_transform_is_visible_in_cpu_fast_preview() {
         let mut api = SceneApi::default();
         assert!(api.physics_add_box("part:cube", [0.0, 4.0, 0.0], [0.5; 3], true));

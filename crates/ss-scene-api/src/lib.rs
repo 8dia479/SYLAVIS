@@ -249,6 +249,20 @@ impl SceneApi {
     pub fn register_material_preset_json(&mut self, json: &str) -> Result<(), String> {
         self.material_library.register_json(json)
     }
+    /// Apply a previously batch-assigned preset and validated overrides to a Sculta mesh.
+    pub fn apply_material_to_mesh(&mut self, object_id: &str, mesh: &mut sculta_core::mesh::PolyMesh) -> Result<(), String> {
+        let record = self.objects.get(object_id).ok_or_else(|| format!("unknown object '{object_id}'"))?;
+        let preset = record.properties.get("material_preset").and_then(Value::as_str).ok_or("object has no assigned material preset")?.to_owned();
+        let overrides = record.properties.get("material_overrides").cloned().unwrap_or_else(|| Value::Object(Default::default()));
+        let overrides: BTreeMap<String, Value> = serde_json::from_value(overrides).map_err(|e| format!("invalid stored material overrides: {e}"))?;
+        let resolved = self.material_library.resolve(
+            if self.material_project_id.is_empty() { "default" } else { &self.material_project_id },
+            &preset,
+            &overrides,
+        )?;
+        resolved.apply_to_mesh(mesh);
+        Ok(())
+    }
     /// Current transforms for the renderer/adapter to consume without exposing Rapier handles.
     pub fn physics_states(&self) -> Vec<ss_physics::BodyState> {
         self.physics

@@ -1173,7 +1173,7 @@ fn shade_pbr_rgb(base: [f32; 3], emissive: [f32; 3], diffuse_lum: f32, normal: V
     let metallic = if enabled { metallic.clamp(0.0, 1.0) } else { 0.0 };
     let roughness = if enabled { roughness.clamp(0.04, 1.0) } else { 0.55 };
     let exponent = (2.0 / (roughness * roughness) - 2.0).clamp(2.0, 256.0);
-    let specular = if enabled { normal.dot(half_dir).max(0.0).powf(exponent) * (0.08 + 0.4 * metallic) } else { 0.0 };
+    let specular = if enabled { normal.dot(half_dir).max(0.0).powf(exponent) * (0.18 + 0.42 * metallic) } else { 0.0 };
     std::array::from_fn(|i| {
         let f0 = 0.04 * (1.0 - metallic) + base[i] * metallic;
         ((base[i] * diffuse_lum * (1.0 - 0.65 * metallic) + f0 * specular + emissive[i]) * 255.0).clamp(0.0, 255.0)
