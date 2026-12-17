@@ -62,7 +62,7 @@ Phase 1 passed Actions run [49800294119](https://github.com/8dia479/SYLAVIS/acti
 - [x] Implement procedural rain wetness, snow/hail accumulation, wind sway, fog scattering response, cloud illumination and lightning emission; keep expensive physics coupling opt-in and gated on initialized `ss-physics`.
 - [x] Expose `ADD_VEGETATION`/wind data and environment status over MCP.
 - [x] Integrate tests for lazy initialization and Phase 3/4 material pixels under weather.
-- [ ] Pass complete Phase 1–4 regression, GPL-compatible dependency audit and Phase 5A CI on final commit.
+- [x] Pass complete Phase 1–4 regression, GPL-compatible dependency audit and Phase 5A CI on final commit (full matrix passed in run [50185610042](https://github.com/8dia479/SYLAVIS/actions/runs/50185610042); final docs-only closure checkpoint follows).
 
 ## Future phases (not approved)
 
