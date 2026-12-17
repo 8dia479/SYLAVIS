@@ -459,6 +459,7 @@ dependencies = [
  "sculta-core",
  "sculta-lang",
  "serde_json",
+ "ss-environment",
  "ss-scene-api",
 ]
 
@@ -575,6 +576,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ss-environment"
+version = "0.4.8-dev"
+dependencies = [
+ "sculta-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "ss-material"
 version = "0.1.0"
 dependencies = [
@@ -598,6 +608,7 @@ dependencies = [
  "sculta-core",
  "serde",
  "serde_json",
+ "ss-environment",
  "ss-material",
  "ss-physics",
 ]
