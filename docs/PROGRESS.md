@@ -5,7 +5,7 @@
 ## Phase 4 — SS Material v1 (approved scope)
 
 - Phase 4 is approved; Phase 5+ remains explicitly not approved.
-- First task: investigate Phase 3's surprising one-sample timing where Fast beat Super Fast despite extra reflection work. Code predicts Fast has strictly more shadow/reflection work; likely sources are benchmark variance and fixed tier ordering/warm-up. Replace with warmed, alternating paired samples and median/spread on the two-CPU-pinned runner before drawing conclusions.
+- First task: resolve cancellation of the paired Phase 3 timing benchmark. The cause was confirmed in `.github/workflows/ci.yml`: ref concurrency had `cancel-in-progress: true`, which canceled benchmark-bearing runs on subsequent pushes. Changed to serialize per-ref CI without cancellation. Push this workflow fix once, then do not push while its 31-pair, two-CPU benchmark and full CI run are active; record actual results below.
 - Selected versioned JSON preset files embedded in `ss-material`; shared CC0 procedural surface-grain base plus parameter/seed variants. Implemented a fail-closed license/provenance validator, PBR schema, override allowlist, project-keyed resolved cache, mesh application with deterministic procedural face variation, multi-target `ApplyPreset` metadata materialization, and automatic legacy-safe material specular response. MCP integration now tests batch preset -> project cache -> Sculta mesh -> Fast-render pixel path. Full retry/cache/license/regression CI is pending.
 
 ## Phase 3 — SS Render Super Fast / Fast

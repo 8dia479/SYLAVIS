@@ -13,7 +13,9 @@ permissions:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Keep paired render measurements and the final validation matrix alive through later pushes.
+  # CI runs are serialized per ref; newer commits wait rather than canceling active measurements.
+  cancel-in-progress: false
 
 jobs:
   format-fix:
