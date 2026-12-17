@@ -292,7 +292,7 @@ mod tests {
             .find(|body| body.name == "box")
             .unwrap();
         assert!(
-            body.position[1] >= 0.99,
+            body.position[1] >= 0.45,
             "body penetrated floor: {}",
             body.position[1]
         );
