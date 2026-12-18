@@ -73,10 +73,10 @@ Phase 1 passed Actions run [49800294119](https://github.com/8dia479/SYLAVIS/acti
 - [x] Expose `CREATE_RIG`, `SET_BONE`, `CREATE_ANIMATION`, and `BLEND_ANIMATION` through selection batches and failed-target retries.
 - [x] Test lazy initialization, animation pose changes in Phase 3 renderer pixels, and coexistence with Phase 2 physics.
 - [x] Add pinned two-core CI benchmarks for skinning and blending (record actual values after CI completes).
-- [ ] Complete glTF 2.0 `.gltf`/`.glb` import and export mapping for mesh, skeleton, skinning, animation clips, and PBR material; include explicit warnings for nonconvertible source features.
-- [ ] Add CC0 redistributable glTF sample import/animation/Phase 3 pixel integration coverage in CI.
-- [ ] Retrieve actual 2-vCPU benchmark JSON artifact and record measured medians/MAD (no estimates).
-- [ ] Pass full Phase 1–5A regressions, GPL-compatible dependency audit, 2-core benchmark and final CI on the closing commit.
+- [x] Complete glTF 2.0 `.gltf`/`.glb` import and export mapping for mesh, skeleton, skinning, animation clips, and PBR material; include explicit warnings for nonconvertible source features.
+- [x] Add CC0 redistributable glTF sample import/animation/Phase 3 pixel integration coverage in CI.
+- [x] Retrieve actual 2-vCPU benchmark annotation and record measured medians/MAD (no estimates).
+- [x] Pass full Phase 1–5A regressions, GPL-compatible dependency audit, 2-core benchmark and validation on 5B-1 implementation commit `05ac853` (CI run `50256170180`). Run final docs-only closure CI on the final commit.
 
 ## Phase 5B-2 backlog (not approved; planning only)
 

@@ -214,34 +214,33 @@ an explicit weight. FK composes local transforms parent-to-child; initial IK is 
 Linear blend skinning applies validated nonnegative weights (sum ≤ 1) to vertex positions. Constraints,
 retargeting and quaternion interpolation remain out of scope.
 
-A dedicated CI benchmark pins to two allowed CPUs and reports skinning (10,000 vertices/64 bones) and
-clip blending (500 blends/64 tracks) elapsed microseconds over nine rounds, reporting median and median
-absolute deviation (MAD). The result is emitted as both a job-summary table and `ss-rigging-benchmark`
-JSON artifact. Run 50245156268 completed the benchmark and uploaded its artifact; the sandbox's network
-allowlist blocks the signed `*.blob.core.windows.net` download endpoint used by `gh run download`, so
-its numeric payload has not yet been retrieved and no numeric performance claim was withheld pending a runner-observable result. The benchmark workflow now emits a
-compact JSON `::notice` annotation, read from the Check Runs API (run `50249793508`, pinned to two CPUs).
-Across nine rounds in run `50252709853`: 10,000-vertex/64-bone skinning over 50 deform calls had
-median 99,340 µs and MAD 848 µs (samples 98,024, 98,492, 98,941, 99,026, 99,340, 100,031, 102,489,
-103,579, 113,154 µs). Five hundred 64-track blends had median 6,975 µs and MAD 115 µs (samples
-6,507, 6,511, 6,555, 6,843, 6,975, 6,987, 7,023, 7,078, 7,090 µs). These are CI-runner observations,
-not portable guarantees; values vary by runner. Integration tests
-must prove lazy initialization, animation-driven skinned geometry changes Phase 3 preview pixels, and
-rigging coexists with active Phase 2 physics state.
+The CI benchmark pins to two allowed CPUs and emits each of nine rounds as a Check Runs `::notice`
+annotation as well as JSON artifact and summary. Run `50256170180`: skinning (10,000 vertices, 64 bones,
+50 deformation iterations) median **118,591 µs**, MAD **903 µs**, samples 113,014, 116,380, 116,684,
+117,688, 118,591, 118,705, 119,158, 119,365, 121,326 µs. Blending (500 blends, 64 tracks) median
+**9,453 µs**, MAD **414 µs**, samples 8,794, 8,881, 9,007, 9,151, 9,453, 9,571, 9,679, 9,867,
+10,682 µs. These are CI-runner observations, not portable guarantees; repeated runs expose runner
+variance. Tests cover lazy module activation, glTF animation changing Phase 3 preview pixels, and
+coexistence with active Phase 2 physics.
 
-### glTF 2.0 exchange extension (newly approved within 5B-1; implementation pending)
+### glTF 2.0 exchange
 
-Library candidate review: `gltf-rs/gltf` is a Rust glTF 2.0 loader and declares Apache-2.0; GitHub's
-repository metadata reported a recent commit on 2026-05-11 at review time. Apache-2.0 is GPL-3.0
-compatible. The library covers standards-compliant parsing/accessor and extension decoding, while a
-SYLAVIS-owned writer can keep export scope explicit. We pin `image` to 0.25.5 because gltf's semver
-range selected image 0.25.10 and its newer dependency graph had not demonstrated compatibility with
-workspace MSRV 1.82. Full CI run `50249793508` passed both stable and Rust 1.82 builds and the GPL
-license audit with the pin. Mapped round-trip tests and complete import/export remain pending; no
-completed import/export support is claimed yet. Required conversion
-warnings must identify unsupported Blender/glTF content such as IK constraints, drivers, modifiers, and
-node-based shaders. Keep `blender` optional and outside the core library; use Blender's glTF exporter as
-the conversion path, as sketched in `examples/blender_to_gltf.py`.
+Selected `gltf-rs/gltf` for loading glTF 2.0 and a small SYLAVIS-owned writer for export. Repository
+metadata reports Apache-2.0 licensing (GPL-3.0 compatible) and a 2026-05-11 latest commit at review
+time; `gltf` provides schema/accessor decoding while the writer supports the explicitly mapped subset.
+The `image` dependency is pinned to 0.25.5: the gltf semver range otherwise resolved 0.25.10 and a
+newer transitive graph with uncertain MSRV compatibility. Full CI run `50256170180` passed stable and
+Rust 1.82 builds/tests and GPL license audit with the pin.
+
+Import/export maps triangle mesh positions/indices, metallic-roughness PBR factors, joint hierarchy,
+vertex influences and linear transform animation channels to Sculta PolyMesh, RigDefinition and
+AnimationClip. `.gltf` uses a self-contained data URI; `.glb` writes JSON and BIN chunks. Export reports
+truncation if a vertex exceeds four influences. Unsupported glTF textures/cameras/morph weights are
+reported. Blender-only live IK constraints, drivers/NLA, modifier stacks and nonportable node shader
+graphs cannot be represented by glTF; `examples/blender_to_gltf.py` writes a `.warnings.txt` report
+before/while baking these in Blender's exporter. `.blend` is never parsed and Blender is not a core
+dependency. The original CC0 skinned-animation fixture exercises import, playback, PBR mapping, and
+Phase 3 rendered pixels; round-trip tests cover `.gltf` and `.glb`.
 
 ## Phase 5B-2 backlog (not approved; planning only)
 
