@@ -168,6 +168,7 @@ fn world_transforms(bones:&[BoneDefinition], pose:&BTreeMap<String,BoneTransform
     }
     let mut out=BTreeMap::new(); for b in bones { resolve(&b.name,bones,pose,&mut out,&mut BTreeSet::new())?; } Ok(out)
 }
+fn quat_to_euler(q:[f32;4])->[f64;3]{let (x,y,z,w)=(q[0] as f64,q[1] as f64,q[2] as f64,q[3] as f64);let rx=(2.0*(w*x+y*z)).atan2(1.0-2.0*(x*x+y*y));let sy=(2.0*(w*y-z*x)).clamp(-1.0,1.0);let ry=sy.asin();let rz=(2.0*(w*z+x*y)).atan2(1.0-2.0*(y*y+z*z));[rx,ry,rz]}
 fn blend_transform(a:&BoneTransform,b:&BoneTransform,w:f64)->BoneTransform { let blend=|x:f64,y:f64|x+(y-x)*w; BoneTransform { translation:std::array::from_fn(|i|blend(a.translation[i],b.translation[i])),rotation:std::array::from_fn(|i|blend(a.rotation[i],b.rotation[i])),scale:std::array::from_fn(|i|blend(a.scale[i],b.scale[i])) } }
 fn sample(keys:&[&BoneKeyframe],t:f64)->BoneTransform { if t<=keys[0].time{return keys[0].transform.clone();} for pair in keys.windows(2){if t<=pair[1].time {let d=(pair[1].time-pair[0].time).max(1e-9);return blend_transform(&pair[0].transform,&pair[1].transform,(t-pair[0].time)/d);}} keys.last().unwrap().transform.clone() }
 
@@ -207,8 +208,15 @@ pub fn import_gltf(path: impl AsRef<std::path::Path>) -> Result<GltfImportReport
             if primitive.get(&gltf::Semantic::Joints(0)).is_some() { report.warnings.push(format!("mesh '{}' includes skin attributes; skin adaptation pending",mesh.name().unwrap_or("<unnamed>"))); }
         }
     }
-    if document.skins().next().is_some() { report.warnings.push("glTF contains skins; joint/inverse-bind mapping pending".into()); }
-    if document.animations().next().is_some() { report.warnings.push("glTF contains animation channels; SS Animation clip mapping pending".into()); }
+    if let Some(skin)=document.skins().next() {
+        let joints:Vec<_>=skin.joints().collect();
+        let names:BTreeMap<usize,String>=joints.iter().map(|n|(n.index(),n.name().unwrap_or("bone").to_owned())).collect();
+        let bones=joints.iter().map(|node|{let (t,q,s)=node.transform().decomposed();let parent=document.nodes().find(|n|n.children().any(|c|c.index()==node.index())).and_then(|n|names.get(&n.index()).cloned());BoneDefinition{name:names[&node.index()].clone(),parent,rest:BoneTransform{translation:t.map(f64::from),rotation:quat_to_euler(q),scale:s.map(f64::from)}}}).collect();
+        let mut influences=Vec::new();let mut base=0usize;
+        for node in document.nodes(){let (Some(mesh),Some(node_skin))=(node.mesh(),node.skin()) else{continue};if node_skin.index()!=skin.index(){continue;}for primitive in mesh.primitives(){let reader=primitive.reader(|buffer|Some(&buffers[buffer.index()]));if let (Some(js),Some(ws))=(reader.read_joints(0),reader.read_weights(0)){for (vertex,(j,w)) in js.into_u16().zip(ws.into_f32()).enumerate(){for k in 0..4{if w[k]>0.0{if let Some(bone)=joints.get(j[k] as usize){influences.push(VertexInfluence{vertex:base+vertex,bone:names[&bone.index()].clone(),weight:w[k] as f64});}}}}}base+=primitive.get(&gltf::Semantic::Positions).map_or(0,|a|a.count());}}
+        let rig=RigDefinition{bones,influences};if let Err(error)=validate_definition(&rig){report.warnings.push(format!("glTF skin mapping warning: {error}"));}else{report.rig=Some(rig);}
+    }
+    if document.animations().next().is_some() { report.warnings.push("glTF contains animation channels; clip playback mapping is not supported by this importer yet".into()); }
     if document.materials().any(|m|m.pbr_metallic_roughness().base_color_texture().is_some()||m.normal_texture().is_some()||m.emissive_texture().is_some()) { report.warnings.push("glTF material textures are not mapped".into()); }
     if document.nodes().any(|n|n.camera().is_some()) { report.warnings.push("glTF cameras are not imported".into()); }
     Ok(report)
