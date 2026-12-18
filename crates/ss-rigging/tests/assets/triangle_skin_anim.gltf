@@ -76,7 +76,7 @@
           "sampler": 0,
           "target": {
             "node": 1,
-            "path": "translation"
+            "path": "scale"
           }
         }
       ]
