@@ -126,10 +126,23 @@ pub enum BatchAction {
         #[serde(default)]
         wind_speed: Option<f32>,
     },
-    CreateRig { definition: ss_rigging::RigDefinition },
-    SetBone { bone: String, transform: ss_rigging::BoneTransform, #[serde(default)] ik_target: Option<[f64; 3]> },
-    CreateAnimation { clip: ss_rigging::AnimationClip },
-    BlendAnimation { name: String, time: f64, weight: f64 },
+    CreateRig {
+        definition: ss_rigging::RigDefinition,
+    },
+    SetBone {
+        bone: String,
+        transform: ss_rigging::BoneTransform,
+        #[serde(default)]
+        ik_target: Option<[f64; 3]>,
+    },
+    CreateAnimation {
+        clip: ss_rigging::AnimationClip,
+    },
+    BlendAnimation {
+        name: String,
+        time: f64,
+        weight: f64,
+    },
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BatchRequest {
@@ -244,10 +257,21 @@ impl SceneApi {
         };
         world.borrow_mut().restore(checkpoint)
     }
-    pub fn rigging_initialized(&self) -> bool { self.rigging.is_some() }
-    pub fn rig_count(&self) -> usize { self.rigging.as_ref().map_or(0, |module| module.rigs.len()) }
-    pub fn apply_rigging_to_mesh(&self, object_id: &str, mesh: &mut sculta_core::mesh::PolyMesh) -> Result<(), String> {
-        self.rigging.as_ref().ok_or("rigging module is not initialized")?.apply_pose(object_id, mesh)
+    pub fn rigging_initialized(&self) -> bool {
+        self.rigging.is_some()
+    }
+    pub fn rig_count(&self) -> usize {
+        self.rigging.as_ref().map_or(0, |module| module.rigs.len())
+    }
+    pub fn apply_rigging_to_mesh(
+        &self,
+        object_id: &str,
+        mesh: &mut sculta_core::mesh::PolyMesh,
+    ) -> Result<(), String> {
+        self.rigging
+            .as_ref()
+            .ok_or("rigging module is not initialized")?
+            .apply_pose(object_id, mesh)
     }
     pub fn physics_stats(&self) -> Option<PhysicsStats> {
         self.physics.as_ref().map(|world| world.borrow().stats())
@@ -756,37 +780,81 @@ impl SceneApi {
                         Ok(()) => {
                             self.rigging = Some(candidate);
                             o.properties.insert("rig.enabled".into(), Value::Bool(true));
-                            o.properties.insert("rig.bone_count".into(), serde_json::json!(definition.bones.len()));
+                            o.properties.insert(
+                                "rig.bone_count".into(),
+                                serde_json::json!(definition.bones.len()),
+                            );
                             successes += 1;
                         }
                         Err(error) => failures.push(failure(id, "INVALID_RIG", false, &error)),
                     }
                 }
-                BatchAction::SetBone { bone, transform, ik_target } => {
-                    let result = self.rigging.as_mut().and_then(|module| module.rigs.get_mut(id))
+                BatchAction::SetBone {
+                    bone,
+                    transform,
+                    ik_target,
+                } => {
+                    let result = self
+                        .rigging
+                        .as_mut()
+                        .and_then(|module| module.rigs.get_mut(id))
                         .ok_or_else(|| "object has no rig".to_owned())
-                        .and_then(|rig| { rig.set_bone(bone, transform.clone())?; if let Some(target) = ik_target { rig.solve_ik(bone, *target)?; } Ok(()) });
+                        .and_then(|rig| {
+                            rig.set_bone(bone, transform.clone())?;
+                            if let Some(target) = ik_target {
+                                rig.solve_ik(bone, *target)?;
+                            }
+                            Ok(())
+                        });
                     match result {
-                        Ok(()) => { o.properties.insert("rig.last_bone".into(), Value::String(bone.clone())); successes += 1; }
-                        Err(error) => failures.push(failure(id, "INVALID_BONE_POSE", false, &error)),
+                        Ok(()) => {
+                            o.properties
+                                .insert("rig.last_bone".into(), Value::String(bone.clone()));
+                            successes += 1;
+                        }
+                        Err(error) => {
+                            failures.push(failure(id, "INVALID_BONE_POSE", false, &error))
+                        }
                     }
                 }
                 BatchAction::CreateAnimation { clip } => {
-                    let result = self.rigging.as_mut().and_then(|module| module.rigs.get_mut(id))
+                    let result = self
+                        .rigging
+                        .as_mut()
+                        .and_then(|module| module.rigs.get_mut(id))
                         .ok_or_else(|| "object has no rig".to_owned())
                         .and_then(|rig| rig.create_clip(clip.clone()));
                     match result {
-                        Ok(()) => { o.properties.insert("animation.last_created".into(), Value::String(clip.name.clone())); successes += 1; }
-                        Err(error) => failures.push(failure(id, "INVALID_ANIMATION", false, &error)),
+                        Ok(()) => {
+                            o.properties.insert(
+                                "animation.last_created".into(),
+                                Value::String(clip.name.clone()),
+                            );
+                            successes += 1;
+                        }
+                        Err(error) => {
+                            failures.push(failure(id, "INVALID_ANIMATION", false, &error))
+                        }
                     }
                 }
                 BatchAction::BlendAnimation { name, time, weight } => {
-                    let result = self.rigging.as_mut().and_then(|module| module.rigs.get_mut(id))
+                    let result = self
+                        .rigging
+                        .as_mut()
+                        .and_then(|module| module.rigs.get_mut(id))
                         .ok_or_else(|| "object has no rig".to_owned())
                         .and_then(|rig| rig.blend_clip(name, *time, *weight));
                     match result {
-                        Ok(()) => { o.properties.insert("animation.last_blended".into(), Value::String(name.clone())); successes += 1; }
-                        Err(error) => failures.push(failure(id, "INVALID_ANIMATION_BLEND", false, &error)),
+                        Ok(()) => {
+                            o.properties.insert(
+                                "animation.last_blended".into(),
+                                Value::String(name.clone()),
+                            );
+                            successes += 1;
+                        }
+                        Err(error) => {
+                            failures.push(failure(id, "INVALID_ANIMATION_BLEND", false, &error))
+                        }
                     }
                 }
                 _ => failures.push(failure(id, "INVALID_ACTION", false, "FIX_ACTION")),
