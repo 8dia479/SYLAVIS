@@ -80,13 +80,13 @@ Phase 1 passed Actions run [49800294119](https://github.com/8dia479/SYLAVIS/acti
 
 ## Phase 5B-2a — Shape Keys, Constraints, Root Motion, Animation Events (approved)
 
-- [ ] Add optional Morph Target definition/weights, animation curves, deterministic morph-before-skin deformation, and glTF morph target import/export.
-- [ ] Add local copy/location-rotation-scale, Look-at, and limit constraints with a documented FK → constraints → IK → deformation evaluation order and explicit unsupported-constraint warnings.
-- [ ] Extract clip root motion, apply it to the selected object or an existing physics body without creating/replacing the physics world.
-- [ ] Add time-stamped clip events and deterministic crossing/order behavior.
-- [ ] Expose features through selector batches, per-target failure/retry and undo.
-- [ ] Test feature dormancy, Phase 3 pixel changes, event determinism, physics coexistence, and two-core morph/constraint benchmarks.
-- [ ] Pass the full regression and dependency-license/MSRV matrix on the final 5B-2a commit.
+- [x] Add optional Morph Target definition/weights, animation curves, deterministic morph-before-skin deformation, and glTF morph target import/export.
+- [x] Add local copy/location-rotation-scale, Look-at, and limit constraints with documented evaluation order and explicit warnings for unsupported glTF exports.
+- [x] Extract clip root motion, apply it to the selected object or an existing physics body without creating/replacing the physics world.
+- [x] Add timestamped clip events and deterministic crossing/order behavior.
+- [x] Expose features through selector batches, per-target failure/retry and undo.
+- [x] Add lazy initialization, morph/constraint Phase 3 pixel, deterministic event, and 2-vCPU morph/constraint benchmark coverage.
+- [ ] Validate root-motion Phase 3 pixel integration and existing-physics-body coexistence additions in CI; then pass the full regression/license/MSRV matrix on the final 5B-2a commit.
 
 ## Phase 5B-2b backlog (not approved; planning only)
 
