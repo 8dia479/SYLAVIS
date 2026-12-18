@@ -86,7 +86,8 @@ Phase 1 passed Actions run [49800294119](https://github.com/8dia479/SYLAVIS/acti
 - [x] Add timestamped clip events and deterministic crossing/order behavior.
 - [x] Expose features through selector batches, per-target failure/retry and undo.
 - [x] Add lazy initialization, morph/constraint Phase 3 pixel, deterministic event, and 2-vCPU morph/constraint benchmark coverage.
-- [ ] Validate root-motion Phase 3 pixel integration and existing-physics-body coexistence additions in CI; then pass the full regression/license/MSRV matrix on the final 5B-2a commit.
+- [x] Validate root-motion Phase 3 pixel integration and existing-physics-body coexistence additions in CI run `50341937177` (feature commit `55f519e`).
+- [ ] Validate the final documentation-only commit on the latest branch head.
 
 ## Phase 5B-2b backlog (not approved; planning only)
 
