@@ -2,13 +2,21 @@
 
 # SYLAVIS progress
 
-## Phase 5B-1 — SS Rigging + Animation (approved; implementation complete, final documentation CI pending)
+## Phase 5B-2a — Shape Keys, Constraints, Root Motion, Events (approved; in progress)
+
+- Scope ends at 5B-2a. Retargeting, Facial, and Procedural Animation are 5B-2b planning items only.
+- Confirmed the benchmark discrepancy: 99,340/6,975 µs came from run `50252709853`; run `50256170180` was 118,591/9,453 µs. The actual final 5B-1 run `50257294371` measured 76,706 µs skinning (MAD 624) and 5,315 µs blending (MAD 75), with nine raw samples each. The discrepancy is host-runner variance; benchmark evidence is now recorded consistently in both docs.
+- CC0 fixture is original SYLAVIS-authored data with no external source URL; author/CC0 basis is now recorded in `docs/licensing/cc0-samples.md`.
+- Autonomous implementation underway; no 5B-2b code is in scope.
+
+## Phase 5B-1 — SS Rigging + Animation (approved; complete in CI run 50257294371)
 
 - Sculta `Scene` inspection and architecture alternatives (ECS, Scene extension, dedicated rig graph; direct CPU implementation vs. external library) are documented in `docs/ARCHITECTURE.md`. Selected the lazy dedicated `ss-rigging` module integrated through stable SceneApi object IDs.
 - Implemented Skeleton/Bone, sparse influences, FK, two-link planar IK, clip/keyframe blending, and selector-based `CREATE_RIG`, `SET_BONE`, `CREATE_ANIMATION`, `BLEND_ANIMATION`, including failed-only retry and undo integration.
 - Implemented glTF 2.0 `.gltf` and `.glb` import/export: triangle mesh geometry, PBR base factors, skin joint hierarchy/influences, and animation transform channels. Import reports warnings for unmapped texture/camera content and unsupported shape-key channels. Blender conversion helper writes warnings for constraints/IK, drivers/NLA, modifier stacks, and unsupported node shaders; `.blend` parsing is not implemented and Blender is not a core dependency.
 - Added authored CC0 triangle fixture (`crates/ss-rigging/tests/assets`) containing PBR material, one-bone skin, and scale animation. Tests import and play it, verify mapped data, and compare actual Phase 3 preview PNG pixels; glTF/GLB rig+clip round-trip is also covered.
-- Measured benchmark from Check Runs `::notice` annotation in run `50256170180` (exactly two allowed CPUs, nine rounds): 10,000 vertices / 64 bones, 50 skinning iterations: median **118,591 µs**, MAD **903 µs**, samples 113,014 / 116,380 / 116,684 / 117,688 / 118,591 / 118,705 / 119,158 / 119,365 / 121,326 µs. 500 blends / 64 tracks: median **9,453 µs**, MAD **414 µs**, samples 8,794 / 8,881 / 9,007 / 9,151 / 9,453 / 9,571 / 9,679 / 9,867 / 10,682 µs. These are measured runner values, not estimates; other runs show runner variance.
+- Benchmark report correction: the earlier final message's 99,340 µs / 6,975 µs values came from run `50252709853`, not `50256170180`. Run `50256170180` measured 118,591 µs / 9,453 µs. The closing CI run `50257294371` is authoritative for this completion: Check Runs annotation 155007000224, exactly two allowed CPUs, nine rounds; skinning (10k vertices / 64 bones / 50 iterations) median **76,706 µs**, MAD **624 µs**, samples 74,306 / 75,528 / 76,082 / 76,272 / 76,706 / 76,842 / 77,118 / 78,718 / 91,042 µs; blending (500 × 64 tracks) median **5,315 µs**, MAD **75 µs**, samples 4,818 / 4,822 / 5,185 / 5,308 / 5,315 / 5,323 / 5,339 / 5,390 / 6,803 µs. The spread across runs reflects substantial 2-core runner variance; report medians/MAD with their run IDs, never mix them as if from one run.
+- CC0 asset provenance (original SYLAVIS-authored fixture; no external source URL) is recorded at `docs/licensing/cc0-samples.md`, with author and CC0 1.0 legal basis.
 - MSRV investigation: run `50246804192` failed because the build jobs checked out before the asynchronous formatter job committed the updated lockfile, not because Rust 1.82 compilation failed. Pinning `image` to 0.25.5 addresses the semver-range resolution concern; later full run `50256170180` passed stable and Rust 1.82 validation and GPL-compatible dependency audit.
 - The first renderer pixel test used translation, which the view auto-centers; changed it to animated nonuniform scale. Full CI run `50256170180` then passed, including both Rust toolchains, tests/Clippy, rigging benchmark, Phase 1–5A regressions, GPL audit, upstream Sculta, STEP/OCCT, npm, and renderer/physics tests. A final docs-only closure checkpoint is the remaining action.
 - Blender workflow: see `examples/README.md` and `examples/blender_to_gltf.py`. 5B-2 backlog only: Retargeting, Shape Keys, Facial, Constraint systems, Procedural animation, Root Motion, Events. None implemented.

@@ -78,14 +78,20 @@ Phase 1 passed Actions run [49800294119](https://github.com/8dia479/SYLAVIS/acti
 - [x] Retrieve actual 2-vCPU benchmark annotation and record measured medians/MAD (no estimates).
 - [x] Pass full Phase 1–5A regressions, GPL-compatible dependency audit, 2-core benchmark and validation on 5B-1 implementation commit `05ac853` (CI run `50256170180`). Run final docs-only closure CI on the final commit.
 
-## Phase 5B-2 backlog (not approved; planning only)
+## Phase 5B-2a — Shape Keys, Constraints, Root Motion, Animation Events (approved)
+
+- [ ] Add optional Morph Target definition/weights, animation curves, deterministic morph-before-skin deformation, and glTF morph target import/export.
+- [ ] Add local copy/location-rotation-scale, Look-at, and limit constraints with a documented FK → constraints → IK → deformation evaluation order and explicit unsupported-constraint warnings.
+- [ ] Extract clip root motion, apply it to the selected object or an existing physics body without creating/replacing the physics world.
+- [ ] Add time-stamped clip events and deterministic crossing/order behavior.
+- [ ] Expose features through selector batches, per-target failure/retry and undo.
+- [ ] Test feature dormancy, Phase 3 pixel changes, event determinism, physics coexistence, and two-core morph/constraint benchmarks.
+- [ ] Pass the full regression and dependency-license/MSRV matrix on the final 5B-2a commit.
+
+## Phase 5B-2b backlog (not approved; planning only)
 
 - Retargeting
-- Shape Keys
 - Facial systems
-- Constraint systems
 - Procedural animation
-- Root Motion
-- Animation Events
 
-Do not implement these. Stop after Phase 5B-1 closure and report.
+Do not implement 5B-2b or later.

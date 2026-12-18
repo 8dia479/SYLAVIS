@@ -215,12 +215,14 @@ Linear blend skinning applies validated nonnegative weights (sum ≤ 1) to verte
 retargeting and quaternion interpolation remain out of scope.
 
 The CI benchmark pins to two allowed CPUs and emits each of nine rounds as a Check Runs `::notice`
-annotation as well as JSON artifact and summary. Run `50256170180`: skinning (10,000 vertices, 64 bones,
-50 deformation iterations) median **118,591 µs**, MAD **903 µs**, samples 113,014, 116,380, 116,684,
-117,688, 118,591, 118,705, 119,158, 119,365, 121,326 µs. Blending (500 blends, 64 tracks) median
-**9,453 µs**, MAD **414 µs**, samples 8,794, 8,881, 9,007, 9,151, 9,453, 9,571, 9,679, 9,867,
-10,682 µs. These are CI-runner observations, not portable guarantees; repeated runs expose runner
-variance. Tests cover lazy module activation, glTF animation changing Phase 3 preview pixels, and
+annotation as well as JSON artifact and summary. The earlier final message's 99,340 µs / 6,975 µs
+values were from run `50252709853`; run `50256170180` instead measured 118,591 µs / 9,453 µs. The
+closing CI run `50257294371` (annotation check run 155007000224) is authoritative here: skinning
+(10,000 vertices, 64 bones, 50 deformation iterations) median **76,706 µs**, MAD **624 µs**, samples
+74,306, 75,528, 76,082, 76,272, 76,706, 76,842, 77,118, 78,718, 91,042 µs. Blending (500 blends,
+64 tracks) median **5,315 µs**, MAD **75 µs**, samples 4,818, 4,822, 5,185, 5,308, 5,315, 5,323,
+5,339, 5,390, 6,803 µs. All numbers are measured, from separate runs; the difference is runner
+variance, not workload changes. These measurements are not portable guarantees. Tests cover lazy module activation, glTF animation changing Phase 3 preview pixels, and
 coexistence with active Phase 2 physics.
 
 ### glTF 2.0 exchange
