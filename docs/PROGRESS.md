@@ -7,7 +7,7 @@
 - Phase 5B-1 is approved; Phase 5B-2+ remains explicitly not approved.
 - Sculta Scene review: `Scene` owns immutable `Arc<PolyMesh>` prototypes and transform-only instances rather than ECS entities. Chosen dedicated lazy `ss-rigging` graph/state module integrated by stable SceneApi object IDs; direct CPU algorithms avoid GPL risk and dependencies. Rationale in `docs/ARCHITECTURE.md`.
 - Skeleton/Bone, sparse skin influences, parent FK, two-link planar IK, clips/keyframes and weighted blending are being implemented through `CREATE_RIG`, `SET_BONE`, `CREATE_ANIMATION`, `BLEND_ANIMATION` batch actions, with failed-only retry and undo snapshots.
-- Focused lazy/render/physics coexistence tests and a two-CPU 10k-vertex/64-bone skinning + 500-blend CI benchmark are in progress. Do not push while this benchmark is running.
+- First 5B-1 CI run `50243140634` failed before Rust diagnostics because the first commit lacked the new crate's Cargo.lock entries; CI formatter/metadata job generated them in `6e77781`. Source files were rustfmt-normalized. Trigger the lock-consistent full run next; do not push while its 2-vCPU rigging benchmark is active.
 
 ## Phase 5A — SS Environment (closed)
 
