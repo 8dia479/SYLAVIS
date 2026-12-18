@@ -87,7 +87,7 @@ Phase 1 passed Actions run [49800294119](https://github.com/8dia479/SYLAVIS/acti
 - [x] Expose features through selector batches, per-target failure/retry and undo.
 - [x] Add lazy initialization, morph/constraint Phase 3 pixel, deterministic event, and 2-vCPU morph/constraint benchmark coverage.
 - [x] Validate root-motion Phase 3 pixel integration and existing-physics-body coexistence additions in CI run `50341937177` (feature commit `55f519e`).
-- [ ] Validate the final documentation-only commit on the latest branch head.
+- [x] Validate final documentation/evidence commit `a71db83` in full CI run `50343348592`.
 
 ## Phase 5B-2b backlog (not approved; planning only)
 
