@@ -216,7 +216,23 @@ pub fn import_gltf(path: impl AsRef<std::path::Path>) -> Result<GltfImportReport
         for node in document.nodes(){let (Some(mesh),Some(node_skin))=(node.mesh(),node.skin()) else{continue};if node_skin.index()!=skin.index(){continue;}for primitive in mesh.primitives(){let reader=primitive.reader(|buffer|Some(&buffers[buffer.index()]));if let (Some(js),Some(ws))=(reader.read_joints(0),reader.read_weights(0)){for (vertex,(j,w)) in js.into_u16().zip(ws.into_f32()).enumerate(){for k in 0..4{if w[k]>0.0{if let Some(bone)=joints.get(j[k] as usize){influences.push(VertexInfluence{vertex:base+vertex,bone:names[&bone.index()].clone(),weight:w[k] as f64});}}}}}base+=primitive.get(&gltf::Semantic::Positions).map_or(0,|a|a.count());}}
         let rig=RigDefinition{bones,influences};if let Err(error)=validate_definition(&rig){report.warnings.push(format!("glTF skin mapping warning: {error}"));}else{report.rig=Some(rig);}
     }
-    if document.animations().next().is_some() { report.warnings.push("glTF contains animation channels; clip playback mapping is not supported by this importer yet".into()); }
+    for animation in document.animations() {
+        let Some(rig)=report.rig.as_ref() else { report.warnings.push(format!("animation '{}' was skipped because no matching mapped skin exists",animation.name().unwrap_or("<unnamed>"))); continue; };
+        let mut tracks:BTreeMap<(String,u64),BoneTransform>=BTreeMap::new();let mut duration=0.0f64;
+        for channel in animation.channels(){
+            let node=channel.target().node();let Some(bone)=rig.bones.iter().find(|b|b.name==node.name().unwrap_or("bone")) else{report.warnings.push(format!("animation '{}' targets unmapped node '{}'",animation.name().unwrap_or("<unnamed>"),node.name().unwrap_or("<unnamed>")));continue;};
+            let reader=channel.reader(|buffer|Some(&buffers[buffer.index()]));let Some(inputs)=reader.read_inputs() else{continue};let times:Vec<f32>=inputs.collect();duration=duration.max(times.last().copied().unwrap_or(0.0) as f64);
+            let Some(outputs)=reader.read_outputs() else{continue};
+            match outputs {
+                gltf::animation::util::ReadOutputs::Translations(values)=>for (time,value) in times.iter().zip(values){let key=(bone.name.clone(),(f64::from(*time)*1_000_000.0) as u64);let t=tracks.entry(key).or_insert_with(||bone.rest.clone());t.translation=value.map(f64::from);},
+                gltf::animation::util::ReadOutputs::Scales(values)=>for (time,value) in times.iter().zip(values){let key=(bone.name.clone(),(f64::from(*time)*1_000_000.0) as u64);let t=tracks.entry(key).or_insert_with(||bone.rest.clone());t.scale=value.map(f64::from);},
+                gltf::animation::util::ReadOutputs::Rotations(values)=>for (time,value) in times.iter().zip(values.into_f32()){let key=(bone.name.clone(),(f64::from(*time)*1_000_000.0) as u64);let t=tracks.entry(key).or_insert_with(||bone.rest.clone());t.rotation=quat_to_euler(value);},
+                gltf::animation::util::ReadOutputs::MorphTargetWeights(_)=>report.warnings.push(format!("animation '{}' contains morph weights (shape keys are not in 5B-1)",animation.name().unwrap_or("<unnamed>"))),
+            }
+        }
+        let keyframes=tracks.into_iter().map(|((bone,time),transform)|BoneKeyframe{bone,time:time as f64/1_000_000.0,transform}).collect::<Vec<_>>();
+        if duration>0.0&&!keyframes.is_empty(){report.animations.push(AnimationClip{name:animation.name().unwrap_or("animation").to_owned(),duration,keyframes});}
+    }
     if document.materials().any(|m|m.pbr_metallic_roughness().base_color_texture().is_some()||m.normal_texture().is_some()||m.emissive_texture().is_some()) { report.warnings.push("glTF material textures are not mapped".into()); }
     if document.nodes().any(|n|n.camera().is_some()) { report.warnings.push("glTF cameras are not imported".into()); }
     Ok(report)
