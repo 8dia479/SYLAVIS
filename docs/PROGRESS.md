@@ -7,7 +7,10 @@
 - Phase 5B-1 is approved; Phase 5B-2+ remains explicitly not approved.
 - Sculta Scene review: `Scene` owns immutable `Arc<PolyMesh>` prototypes and transform-only instances rather than ECS entities. Chosen dedicated lazy `ss-rigging` graph/state module integrated by stable SceneApi object IDs; direct CPU algorithms avoid GPL risk and dependencies. Rationale in `docs/ARCHITECTURE.md`.
 - Skeleton/Bone, sparse skin influences, parent FK, two-link planar IK, clips/keyframes and weighted blending are being implemented through `CREATE_RIG`, `SET_BONE`, `CREATE_ANIMATION`, `BLEND_ANIMATION` batch actions, with failed-only retry and undo snapshots.
-- First 5B-1 CI run `50243140634` failed before Rust diagnostics because the first commit lacked the new crate's Cargo.lock entries; CI formatter/metadata job generated them in `6e77781`. Source files were rustfmt-normalized. Trigger the lock-consistent full run next; do not push while its 2-vCPU rigging benchmark is active.
+- First 5B-1 CI run `50243140634` failed before Rust diagnostics because the first commit lacked the new crate's Cargo.lock entries; CI formatter/metadata job generated them in `6e77781`.
+- Benchmark output is now nine-round medians/MAD, saved as JSON and summarized in Actions; run `50245156268` completed with success and uploaded `ss-rigging-benchmark`. `gh run download` was attempted twice but both signed artifact-storage requests ended with EOF (the storage host is outside this sandbox's outbound allowlist). No measured values are recorded until the artifact can actually be read; do not estimate.
+- User expanded approved 5B-1 to require glTF 2.0 .gltf/.glb mesh, rig/skin, animation and PBR exchange, nonconvertible-feature warnings, CC0 sample integration and optional Blender conversion. Library research started: `gltf-rs/gltf` reports Apache-2.0, describes itself as a glTF 2.0 loader, and its latest GitHub commit at research time is 2026-05-11; exporter/import coverage decision still needs implementation and tests. A Blender background helper is drafted in `examples/blender_to_gltf.py`; docs and core exchange remain unfinished.
+- Local Rust toolchain is absent (`cargo: command not found`); validate with CI. Do not close 5B-1 until expanded glTF scope, measured benchmark values and final CI all pass.
 
 ## Phase 5A — SS Environment (closed)
 

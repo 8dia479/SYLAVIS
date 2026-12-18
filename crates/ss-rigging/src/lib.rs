@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Optional data-oriented character rigs and CPU animation; no runtime is allocated until requested.
-use sculta_core::{math::Vec3, mesh::PolyMesh};
+use sculta_core::{math::Vec3, mesh::{Face, Material, PolyMesh}};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -176,6 +176,42 @@ pub struct RiggingModule { pub rigs: BTreeMap<String,RigInstance> }
 impl RiggingModule {
     pub fn create_rig(&mut self, object_id:&str, definition:RigDefinition)->Result<(),String>{self.rigs.insert(object_id.to_owned(),RigInstance::new(definition)?);Ok(())}
     pub fn apply_pose(&self, object_id:&str, mesh:&mut PolyMesh)->Result<(),String>{if let Some(rig)=self.rigs.get(object_id){rig.deform_mesh(mesh)}else{Err(format!("object '{object_id}' has no rig"))}}
+}
+
+/// Result of glTF 2.0 import. Warnings identify source features Sculta cannot preserve.
+#[derive(Clone, Debug, Default)]
+pub struct GltfImportReport {
+    pub meshes: Vec<PolyMesh>,
+    pub rig: Option<RigDefinition>,
+    pub animations: Vec<AnimationClip>,
+    pub warnings: Vec<String>,
+}
+/// Load a glTF 2.0 `.gltf` or `.glb` using the Apache-2.0 gltf-rs parser.
+/// This initial adapter supports triangle positions/indices and metallic-roughness factors.
+pub fn import_gltf(path: impl AsRef<std::path::Path>) -> Result<GltfImportReport, String> {
+    let (document, buffers, _images) = gltf::import(path).map_err(|e| format!("glTF import failed: {e}"))?;
+    let mut report=GltfImportReport::default();
+    for mesh in document.meshes() {
+        for primitive in mesh.primitives() {
+            if primitive.mode()!=gltf::mesh::Mode::Triangles { report.warnings.push(format!("mesh '{}' primitive is not triangles and was skipped",mesh.name().unwrap_or("<unnamed>"))); continue; }
+            let reader=primitive.reader(|buffer|Some(&buffers[buffer.index()]));
+            let Some(positions)=reader.read_positions() else { report.warnings.push(format!("mesh '{}' primitive lacks POSITION",mesh.name().unwrap_or("<unnamed>")));continue; };
+            let verts:Vec<_>=positions.map(|p|Vec3::new(p[0] as f64,p[1] as f64,p[2] as f64)).collect();
+            let indices:Vec<u32>=reader.read_indices().map(|i|i.into_u32().collect()).unwrap_or_else(||(0..verts.len() as u32).collect());
+            if indices.len()%3!=0 { return Err(format!("mesh '{}' has incomplete triangle indices",mesh.name().unwrap_or("<unnamed>"))); }
+            let mut output=PolyMesh::new(); output.verts=verts;
+            for tri in indices.chunks_exact(3) { if tri.iter().any(|i|*i as usize>=output.verts.len()){return Err("glTF index out of range".into());} output.faces.push(Face::new(vec![tri[0] as usize,tri[1] as usize,tri[2] as usize],0,0)); }
+            let pbr=primitive.material().pbr_metallic_roughness(); let factor=pbr.base_color_factor();
+            output.materials.push(Material{name:primitive.material().name().unwrap_or("gltf-material").into(),color:factor,metallic:pbr.metallic_factor(),roughness:pbr.roughness_factor(),..Default::default()});
+            report.meshes.push(output);
+            if primitive.get(&gltf::Semantic::Joints(0)).is_some() { report.warnings.push(format!("mesh '{}' includes skin attributes; skin adaptation pending",mesh.name().unwrap_or("<unnamed>"))); }
+        }
+    }
+    if document.skins().next().is_some() { report.warnings.push("glTF contains skins; joint/inverse-bind mapping pending".into()); }
+    if document.animations().next().is_some() { report.warnings.push("glTF contains animation channels; SS Animation clip mapping pending".into()); }
+    if document.materials().any(|m|m.pbr_metallic_roughness().base_color_texture().is_some()||m.normal_texture().is_some()||m.emissive_texture().is_some()) { report.warnings.push("glTF material textures are not mapped".into()); }
+    if document.nodes().any(|n|n.camera().is_some()) { report.warnings.push("glTF cameras are not imported".into()); }
+    Ok(report)
 }
 
 #[cfg(test)] mod tests {

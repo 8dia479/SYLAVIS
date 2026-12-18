@@ -215,10 +215,26 @@ Linear blend skinning applies validated nonnegative weights (sum ≤ 1) to verte
 retargeting and quaternion interpolation remain out of scope.
 
 A dedicated CI benchmark pins to two allowed CPUs and reports skinning (10,000 vertices/64 bones) and
-clip blending (500 blends/64 tracks) elapsed microseconds. Values are runner observations, not portable
-performance guarantees. Do not claim performance before the benchmark job completes. Integration tests
+clip blending (500 blends/64 tracks) elapsed microseconds over nine rounds, reporting median and median
+absolute deviation (MAD). The result is emitted as both a job-summary table and `ss-rigging-benchmark`
+JSON artifact. Run 50245156268 completed the benchmark and uploaded its artifact; the sandbox's network
+allowlist blocks the signed `*.blob.core.windows.net` download endpoint used by `gh run download`, so
+its numeric payload has not yet been retrieved and no numeric performance claim is made. Retry artifact
+download in an environment with GitHub Actions artifact storage access before recording results. Values
+are runner observations, not portable performance guarantees. Integration tests
 must prove lazy initialization, animation-driven skinned geometry changes Phase 3 preview pixels, and
 rigging coexists with active Phase 2 physics state.
+
+### glTF 2.0 exchange extension (newly approved within 5B-1; implementation pending)
+
+Library candidate review: `gltf-rs/gltf` is a Rust glTF 2.0 loader and declares Apache-2.0; GitHub's
+repository metadata reported a recent commit on 2026-05-11 at review time. Apache-2.0 is GPL-3.0
+compatible. The library covers standards-compliant parsing/accessor and extension decoding, while a
+SYLAVIS-owned writer can keep export scope explicit. Final selection, dependency audit, and mapped
+round-trip tests are pending; no completed import/export support is claimed yet. Required conversion
+warnings must identify unsupported Blender/glTF content such as IK constraints, drivers, modifiers, and
+node-based shaders. Keep `blender` optional and outside the core library; use Blender's glTF exporter as
+the conversion path, as sketched in `examples/blender_to_gltf.py`.
 
 ## Phase 5B-2 backlog (not approved; planning only)
 
