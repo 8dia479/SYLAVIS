@@ -1,0 +1,6 @@
+CC0 1.0 Universal
+
+The triangle_skin_anim.gltf and triangle_skin_anim.bin files in this directory are original test data
+placed in the public domain. To the extent possible under law, the author waives all copyright and
+related or neighboring rights to this data under CC0 1.0 Universal.
+https://creativecommons.org/publicdomain/zero/1.0/

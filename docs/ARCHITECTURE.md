@@ -221,10 +221,11 @@ JSON artifact. Run 50245156268 completed the benchmark and uploaded its artifact
 allowlist blocks the signed `*.blob.core.windows.net` download endpoint used by `gh run download`, so
 its numeric payload has not yet been retrieved and no numeric performance claim was withheld pending a runner-observable result. The benchmark workflow now emits a
 compact JSON `::notice` annotation, read from the Check Runs API (run `50249793508`, pinned to two CPUs).
-Across nine rounds: 10,000-vertex/64-bone skinning over 50 deform calls had median 78,297 µs and MAD
-518 µs (samples 75,265, 77,071, 77,779, 78,181, 78,297, 78,379, 78,407, 78,951, 80,520 µs). Five
-hundred 64-track blends had median 5,310 µs and MAD 138 µs (samples 4,827, 4,853, 4,904, 5,303,
-5,310, 5,329, 5,405, 5,448, 5,542 µs). These are CI-runner observations, not portable guarantees. Integration tests
+Across nine rounds in run `50252709853`: 10,000-vertex/64-bone skinning over 50 deform calls had
+median 99,340 µs and MAD 848 µs (samples 98,024, 98,492, 98,941, 99,026, 99,340, 100,031, 102,489,
+103,579, 113,154 µs). Five hundred 64-track blends had median 6,975 µs and MAD 115 µs (samples
+6,507, 6,511, 6,555, 6,843, 6,975, 6,987, 7,023, 7,078, 7,090 µs). These are CI-runner observations,
+not portable guarantees; values vary by runner. Integration tests
 must prove lazy initialization, animation-driven skinned geometry changes Phase 3 preview pixels, and
 rigging coexists with active Phase 2 physics state.
 

@@ -17,3 +17,7 @@ blender --background character.blend --python examples/blender_to_gltf.py -- cha
 
 The script uses Blender's built-in Khronos glTF exporter. It is a convenience, not a dependency of the
 SYLAVIS core.
+
+A tiny original, CC0 triangle with PBR material, one-bone skin, and a translation animation is under
+`crates/ss-rigging/tests/assets/triangle_skin_anim.gltf`; the Rust tests import it, play the clip, and
+compare Phase 3 renderer PNG output. `tests/assets/LICENSE.txt` applies CC0 1.0 to both fixture files.
