@@ -89,10 +89,19 @@ Phase 1 passed Actions run [49800294119](https://github.com/8dia479/SYLAVIS/acti
 - [x] Validate root-motion Phase 3 pixel integration and existing-physics-body coexistence additions in CI run `50341937177` (feature commit `55f519e`).
 - [x] Validate final documentation/evidence commit `a71db83` in full CI run `50343348592`.
 
-## Phase 5B-2b backlog (not approved; planning only)
+## Phase 5B-2a+ — Compatibility and measurement hardening (approved; in progress)
 
-- Retargeting
-- Facial systems
-- Procedural animation
+- [x] Select small Khronos CC0/CC-BY glTF samples; document exact source URL, authorship, and each asset's license evidence.
+- [ ] Add sample import/playback/Phase 3 render tests and explicit warnings for unsupported glTF features.
+- [ ] Map supported base-color/emissive images and TEXCOORD_0 through the Phase 4 Material type; round-trip via glTF export, with documented formats and limits.
+- [ ] Publish fixed-workload, same-run normalized benchmark ratios and a run-variance policy; pass CI and record measured annotation values.
+- [ ] Record the stage-A completion checkpoint in PROGRESS.md before starting 5B-2b.
 
-Do not implement 5B-2b or later.
+## Phase 5B-2b — Retargeting, Facial, Procedural Animation (approved; not started)
+
+- Motion retargeting: automatic name mapping plus manual overrides, scale correction, and per-bone mapping failure report.
+- Facial animation: named expression sets and weight clips composed with ordinary Shape Keys/morph weights.
+- Procedural animation: seeded deterministic sway, look-at target tracking, and bounded two-link foot placement correction; no general-purpose physics or arbitrary graph scripting.
+- Expose selector batches with per-target failures/retry/undo. Candidate names follow `CreateRetargetMap`, `ApplyRetargetedAnimation`, `CreateExpressionSet`, `SetExpression`, and `SetProceduralRig`; finalize after implementation review.
+- Add lazy initialization, renderer pixel integration, deterministic repeatability, and 2-core benchmarks.
+- Do not implement Phase 6 or later.

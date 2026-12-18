@@ -322,9 +322,11 @@ jobs:
           print('## SS Rigging 2-vCPU benchmark (measured)')
           print('| Metric | Median (µs) | Median absolute deviation (µs) | Samples (µs) |')
           print('|---|---:|---:|---|')
-          for key,label in [('skinning_50_iterations_us','Skinning: 50 × 10k vertices'),('blending_500_iterations_us','Blending: 500 × 64 tracks'),('morph_50_iterations_us','Morph application: 50 × 10k vertices'),('constraints_500_iterations_us','Constraint evaluation: 500 × 64 constraints')]:
+          for key,label in [('reference_skinning_50_iterations_us','Reference skinning: 50 × 10k vertices'),('skinning_50_iterations_us','Rig skinning: 50 × 10k vertices'),('blending_500_iterations_us','Blending: 500 × 64 tracks'),('morph_50_iterations_us','Morph application: 50 × 10k vertices'),('constraints_500_iterations_us','Constraint evaluation: 500 × 64 constraints')]:
               m=result[key]
               print(f"| {label} | {m['median']} | {m['mad']} | {', '.join(map(str,m['samples']))} |")
+          ratios=result['within_run_ratios']
+          print(f"\nWithin-run normalized ratios (not cross-run absolute comparisons): morph/plain-skinning per call = {ratios['morph_per_call_over_plain_skinning']:.4f}; constraints/blend per call = {ratios['constraint_per_call_over_blend_per_call']:.4f}")
           print('::notice title=SS_RIGGING_BENCH::'+json.dumps(result,separators=(',',':')))
           PY
       - name: Upload rigging benchmark results
