@@ -98,7 +98,9 @@ impl PhysicsWorld {
         true
     }
     /// True only for a body already owned by this physics world; animation never creates one implicitly.
-    pub fn contains_body(&self, name: &str) -> bool { self.handles.contains_key(name) }
+    pub fn contains_body(&self, name: &str) -> bool {
+        self.handles.contains_key(name)
+    }
     pub fn remove(&mut self, name: &str) -> bool {
         let Some(handle) = self.handles.remove(name) else {
             return false;
