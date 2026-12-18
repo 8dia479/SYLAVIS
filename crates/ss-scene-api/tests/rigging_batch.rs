@@ -133,10 +133,74 @@ fn root_motion_moves_scene_transform_without_initializing_physics_and_undoes() {
 #[test]
 fn root_motion_reuses_existing_physics_body_without_reinitializing_it() {
     use ss_rigging::{AnimationClip, BoneKeyframe};
-    let mut api=SceneApi::default();api.upsert(object("actor",false));api.physics_add_box("actor",[0.0;3],[0.5;3],true);
-    assert_eq!(api.apply(create("create",None,vec!["actor"])).succeeded,1);
-    let clip=AnimationClip{name:"walk".into(),duration:1.0,keyframes:vec![BoneKeyframe{bone:"root".into(),time:0.0,transform:BoneTransform::default()},BoneKeyframe{bone:"root".into(),time:1.0,transform:BoneTransform{translation:[2.0,0.0,0.0],..Default::default()}}],root_bone:Some("root".into()),..Default::default()};
-    assert_eq!(api.apply(BatchRequest{operation_id:"clip".into(),idempotency_key:None,retry_of:None,expected_scene_revision:None,dry_run:false,select:Selector{ids:vec!["actor".into()],..Default::default()},action:BatchAction::CreateAnimation{clip}}).succeeded,1);
-    let report=api.apply(BatchRequest{operation_id:"body-motion".into(),idempotency_key:None,retry_of:None,expected_scene_revision:None,dry_run:false,select:Selector{ids:vec!["actor".into()],..Default::default()},action:BatchAction::ApplyRootMotion{clip:"walk".into(),from_time:0.0,to_time:1.0}});
-    assert_eq!(report.succeeded,1);assert!(api.physics_initialized());assert_eq!(api.physics_states().iter().find(|s|s.name=="actor").unwrap().position,[2.0,0.0,0.0]);
+    let mut api = SceneApi::default();
+    api.upsert(object("actor", false));
+    api.physics_add_box("actor", [0.0; 3], [0.5; 3], true);
+    assert_eq!(
+        api.apply(create("create", None, vec!["actor"])).succeeded,
+        1
+    );
+    let clip = AnimationClip {
+        name: "walk".into(),
+        duration: 1.0,
+        keyframes: vec![
+            BoneKeyframe {
+                bone: "root".into(),
+                time: 0.0,
+                transform: BoneTransform::default(),
+            },
+            BoneKeyframe {
+                bone: "root".into(),
+                time: 1.0,
+                transform: BoneTransform {
+                    translation: [2.0, 0.0, 0.0],
+                    ..Default::default()
+                },
+            },
+        ],
+        root_bone: Some("root".into()),
+        ..Default::default()
+    };
+    assert_eq!(
+        api.apply(BatchRequest {
+            operation_id: "clip".into(),
+            idempotency_key: None,
+            retry_of: None,
+            expected_scene_revision: None,
+            dry_run: false,
+            select: Selector {
+                ids: vec!["actor".into()],
+                ..Default::default()
+            },
+            action: BatchAction::CreateAnimation { clip }
+        })
+        .succeeded,
+        1
+    );
+    let report = api.apply(BatchRequest {
+        operation_id: "body-motion".into(),
+        idempotency_key: None,
+        retry_of: None,
+        expected_scene_revision: None,
+        dry_run: false,
+        select: Selector {
+            ids: vec!["actor".into()],
+            ..Default::default()
+        },
+        action: BatchAction::ApplyRootMotion {
+            clip: "walk".into(),
+            from_time: 0.0,
+            to_time: 1.0,
+        },
+    });
+    assert_eq!(report.succeeded, 1);
+    assert!(api.physics_initialized());
+    assert_eq!(
+        api.physics_states()
+            .iter()
+            .find(|s| s.name == "actor")
+            .unwrap()
+            .position,
+        [2.0, 0.0, 0.0]
+    );
 }
