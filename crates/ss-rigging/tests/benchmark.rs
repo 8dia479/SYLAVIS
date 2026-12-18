@@ -14,10 +14,18 @@ fn benchmark_skinning_blending() {
     rig.create_clip(AnimationClip{name:"bench".into(),duration:1.0,keyframes}).unwrap();
     let mut mesh=make_box(1.0,1.0,1.0,0);
     mesh.verts=(0..10_000).map(|i|Vec3::new((i%100) as f64/100.0,(i/100) as f64/100.0,0.0)).collect();
-    let start=Instant::now(); for _ in 0..50 { rig.deform_mesh(&mut mesh).unwrap(); }
-    let skinning_us=start.elapsed().as_micros();
-    let start=Instant::now(); for i in 0..500 { rig.blend_clip("bench",(i%100) as f64/100.0,0.35).unwrap(); }
-    let blending_us=start.elapsed().as_micros();
-    eprintln!("SS Rigging 2-vCPU benchmark: vertices=10000 bones=64 skinning_iterations=50 skinning_elapsed_us={skinning_us} blend_iterations=500 blend_elapsed_us={blending_us}");
-    println!("benchmark_skinning_us={skinning_us} benchmark_blending_us={blending_us}");
+    let mut skinning_samples=Vec::new(); let mut blending_samples=Vec::new();
+    for round in 0..9 {
+        let start=Instant::now(); for _ in 0..50 { rig.deform_mesh(&mut mesh).unwrap(); }
+        skinning_samples.push(start.elapsed().as_micros() as u64);
+        let start=Instant::now(); for i in 0..500 { rig.blend_clip("bench",((i+round*7)%100) as f64/100.0,0.35).unwrap(); }
+        blending_samples.push(start.elapsed().as_micros() as u64);
+    }
+    let skinning=stats(&mut skinning_samples); let blending=stats(&mut blending_samples);
+    let json=format!(r#"{{"vertices":10000,"bones":64,"cpu_pinning":"two allowed CPUs","rounds":9,"skinning_50_iterations_us":{{"median":{},"mad":{},"samples":[{}]}},"blending_500_iterations_us":{{"median":{},"mad":{},"samples":[{}]}}}}"#,skinning.0,skinning.1,skinning.2,blending.0,blending.1,blending.2);
+    if let Ok(path)=std::env::var("SS_RIGGING_BENCHMARK_JSON") { std::fs::write(path,&json).unwrap(); }
+    println!("SS Rigging 2-vCPU benchmark JSON: {json}");
+    println!("benchmark_skinning_median_us={} benchmark_skinning_mad_us={} benchmark_blending_median_us={} benchmark_blending_mad_us={}",skinning.0,skinning.1,blending.0,blending.1);
+}
+fn stats(samples:&mut [u64])->(u64,u64,String){samples.sort_unstable();let median=samples[samples.len()/2];let mut deviations:Vec<_>=samples.iter().map(|v|v.abs_diff(median)).collect();deviations.sort_unstable();let mad=deviations[deviations.len()/2];let values=samples.iter().map(u64::to_string).collect::<Vec<_>>().join(",");(median,mad,values)
 }

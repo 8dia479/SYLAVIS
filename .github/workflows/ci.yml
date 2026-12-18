@@ -307,8 +307,24 @@ jobs:
           cpu_affinity=$(python3 -c 'import os; print(",".join(map(str, sorted(os.sched_getaffinity(0))[:2])))')
           echo "Rigging benchmark pinned to CPUs ${cpu_affinity}; host nproc=$(nproc)"
           set -o pipefail
-          taskset -c "${cpu_affinity}" cargo test --release --locked -p ss-rigging benchmark_skinning_blending -- --ignored --nocapture 2>&1 | tee /tmp/rigging-bench.log
-          grep 'SS Rigging 2-vCPU benchmark' /tmp/rigging-bench.log | tee -a "$GITHUB_STEP_SUMMARY"
+          SS_RIGGING_BENCHMARK_JSON=/tmp/ss-rigging-benchmark.json taskset -c "${cpu_affinity}" cargo test --release --locked -p ss-rigging benchmark_skinning_blending -- --ignored --nocapture 2>&1 | tee /tmp/rigging-bench.log
+          python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json
+          result=json.load(open('/tmp/ss-rigging-benchmark.json'))
+          print('## SS Rigging 2-vCPU benchmark (measured)')
+          print('| Metric | Median (µs) | Median absolute deviation (µs) | Samples (µs) |')
+          print('|---|---:|---:|---|')
+          for key,label in [('skinning_50_iterations_us','Skinning: 50 × 10k vertices'),('blending_500_iterations_us','Blending: 500 × 64 tracks')]:
+              m=result[key]
+              print(f"| {label} | {m['median']} | {m['mad']} | {', '.join(map(str,m['samples']))} |")
+          PY
+      - name: Upload rigging benchmark results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ss-rigging-benchmark
+          path: /tmp/ss-rigging-benchmark.json
+          if-no-files-found: error
 
   ss-render-benchmark:
     name: SS CPU render reference and 2-vCPU benchmark
