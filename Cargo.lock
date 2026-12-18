@@ -773,6 +773,7 @@ dependencies = [
  "image",
  "sculta-core",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
