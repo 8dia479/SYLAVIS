@@ -1047,12 +1047,12 @@ mod tests {
         api.upsert(ss_scene_api::ObjectRecord { id: "part:character".into(), name: "Character".into(), group: Some("actors".into()), tags: BTreeSet::new(), object_type: "MESH".into(), properties: BTreeMap::new(), locked: false });
         let mut mesh = sculta_core::primitives::make_box(1.0, 1.0, 1.0, 0);
         let influences = (0..mesh.verts.len()).map(|vertex| ss_rigging::VertexInfluence { vertex, bone: "root".into(), weight: 1.0 }).collect();
-        let definition = ss_rigging::RigDefinition { bones: vec![ss_rigging::BoneDefinition { name: "root".into(), parent: None, rest: ss_rigging::BoneTransform::default() }], influences };
+        let definition = ss_rigging::RigDefinition { bones: vec![ss_rigging::BoneDefinition { name: "root".into(), parent: None, rest: ss_rigging::BoneTransform::default() }], influences, ..Default::default() };
         let batch = |operation_id: &str, action| ss_scene_api::BatchRequest { operation_id: operation_id.into(), idempotency_key: None, retry_of: None, expected_scene_revision: None, dry_run: false, select: ss_scene_api::Selector { ids: vec!["part:character".into()], ..Default::default() }, action };
         let created = api.apply(batch("create-rig", ss_scene_api::BatchAction::CreateRig { definition }));
         assert_eq!((created.succeeded, created.failed), (1, 0));
         assert!(api.rigging_initialized());
-        let clip = ss_rigging::AnimationClip { name: "step".into(), duration: 1.0, keyframes: vec![ss_rigging::BoneKeyframe { bone: "root".into(), time: 0.0, transform: ss_rigging::BoneTransform::default() }, ss_rigging::BoneKeyframe { bone: "root".into(), time: 1.0, transform: ss_rigging::BoneTransform { scale: [1.7, 1.0, 1.0], ..Default::default() } }] };
+        let clip = ss_rigging::AnimationClip { name: "step".into(), duration: 1.0, keyframes: vec![ss_rigging::BoneKeyframe { bone: "root".into(), time: 0.0, transform: ss_rigging::BoneTransform::default() }, ss_rigging::BoneKeyframe { bone: "root".into(), time: 1.0, transform: ss_rigging::BoneTransform { scale: [1.7, 1.0, 1.0], ..Default::default() } }], ..Default::default() };
         assert_eq!(api.apply(batch("create-animation", ss_scene_api::BatchAction::CreateAnimation { clip })).succeeded, 1);
         assert_eq!(api.apply(batch("blend-animation", ss_scene_api::BatchAction::BlendAnimation { name: "step".into(), time: 1.0, weight: 1.0 })).succeeded, 1);
         let baseline = mesh.clone();

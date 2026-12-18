@@ -244,11 +244,14 @@ before/while baking these in Blender's exporter. `.blend` is never parsed and Bl
 dependency. The original CC0 skinned-animation fixture exercises import, playback, PBR mapping, and
 Phase 3 rendered pixels; round-trip tests cover `.gltf` and `.glb`.
 
-## Phase 5B-2 backlog (not approved; planning only)
+## Phase 5B-2a — Shape Keys, Constraints, Root Motion, Events (approved; CI validation pending)
 
-Retargeting, Shape Keys, Facial, Constraint systems, Procedural animation, Root Motion, and Animation
-Events. None of these are implemented in Phase 5B-1.
+Rigging remains lazy: morph weights are allocated on first set, and root motion uses an already-present physics body only; otherwise it updates the selected scene object's translation without initializing a physics world. Selector `BatchAction` names use imperative `Create*` for definitions, `Set*` for state changes, and `ApplyRootMotion` / `PlayAnimation` for time-interval operations. Every batch uses existing per-target failures/retry pagination and snapshot undo.
 
-## Not approved
+Morph deltas are applied in object space before skin deformation. glTF 2.0 import reads POSITION morph displacements and animation weight channels; export writes morph target accessors and weight channels. Unsupported source features must be surfaced in import/export warnings rather than silently claimed as represented.
 
-Phase 5B-2 and later remain unapproved.
+Evaluation order: sample FK animation tracks into local bone poses; evaluate enabled constraints ordered by `(order, name)` (copy transforms and limits before Look-at); apply the existing explicit IK solve; then compute hierarchy transforms and deform vertices (morph first, skin second). This release supports copy location/rotation/scale, Look-at, and translation/rotation/scale limits. Other constraint forms (including IK-as-a-constraint, pole targets, drivers, and Blender-specific constraints) are not imported or evaluated and must be warned about by conversion adapters.
+
+Animation events fire on the open/closed forward interval `(from, to]`; wrapped/backward ticks process crossed time in traversal order, then sort equal-time events lexicographically by name. `PlayAnimation` advances/blends one clip interval and returns the deterministic event list in scene properties.
+
+CI validation and measured 2-vCPU morph/constraint benchmark annotations remain pending; no timings are asserted here. Retargeting, Facial, and Procedural Animation remain the unapproved 5B-2b planning list only.

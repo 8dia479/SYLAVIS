@@ -143,6 +143,13 @@ pub enum BatchAction {
         time: f64,
         weight: f64,
     },
+    CreateMorphTarget { target: ss_rigging::MorphTarget },
+    SetMorphWeight { target: String, weight: f64 },
+    CreateConstraint { constraint: ss_rigging::BoneConstraint },
+    SetConstraint { name: String, enabled: bool },
+    ApplyRootMotion { clip: String, from_time: f64, to_time: f64 },
+    AddAnimationEvent { clip: String, event: ss_rigging::AnimationEvent },
+    PlayAnimation { clip: String, from_time: f64, to_time: f64, weight: f64 },
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BatchRequest {
@@ -856,6 +863,34 @@ impl SceneApi {
                             failures.push(failure(id, "INVALID_ANIMATION_BLEND", false, &error))
                         }
                     }
+                }
+                BatchAction::CreateMorphTarget { target } => {
+                    let result=self.rigging.as_mut().and_then(|m|m.rigs.get_mut(id)).ok_or_else(||"object has no rig".to_owned()).and_then(|r|r.create_morph_target(target.clone()));
+                    match result{Ok(())=>{o.properties.insert("morph.last_created".into(),Value::String(target.name.clone()));successes+=1},Err(e)=>failures.push(failure(id,"INVALID_MORPH_TARGET",false,&e))}
+                }
+                BatchAction::SetMorphWeight { target, weight } => {
+                    let result=self.rigging.as_mut().and_then(|m|m.rigs.get_mut(id)).ok_or_else(||"object has no rig".to_owned()).and_then(|r|r.set_morph_weight(target, *weight));
+                    match result{Ok(())=>{o.properties.insert(format!("morph.weight.{target}"),serde_json::json!(weight));successes+=1},Err(e)=>failures.push(failure(id,"INVALID_MORPH_WEIGHT",false,&e))}
+                }
+                BatchAction::CreateConstraint { constraint } => {
+                    let result=self.rigging.as_mut().and_then(|m|m.rigs.get_mut(id)).ok_or_else(||"object has no rig".to_owned()).and_then(|r|r.add_constraint(constraint.clone()));
+                    match result{Ok(())=>{o.properties.insert("constraint.last_created".into(),Value::String(constraint.name.clone()));successes+=1},Err(e)=>failures.push(failure(id,"INVALID_CONSTRAINT",false,&e))}
+                }
+                BatchAction::SetConstraint { name, enabled } => {
+                    let result=self.rigging.as_mut().and_then(|m|m.rigs.get_mut(id)).ok_or_else(||"object has no rig".to_owned()).and_then(|r|r.set_constraint_enabled(name,*enabled));
+                    match result{Ok(())=>{o.properties.insert(format!("constraint.enabled.{name}"),Value::Bool(*enabled));successes+=1},Err(e)=>failures.push(failure(id,"INVALID_CONSTRAINT",false,&e))}
+                }
+                BatchAction::ApplyRootMotion { clip, from_time, to_time } => {
+                    let delta=self.rigging.as_ref().and_then(|m|m.rigs.get(id)).ok_or_else(||"object has no rig".to_owned()).and_then(|r|r.root_motion_delta(clip,*from_time,*to_time));
+                    match delta{Ok(d)=>{let body_exists=self.physics.as_ref().is_some_and(|w|w.borrow().contains_body(id));let moved=if body_exists{self.physics.as_ref().is_some_and(|w|w.borrow_mut().move_body(id,[d[0] as f32,d[1] as f32,d[2] as f32]))}else{let current=o.properties.get("transform.translation").and_then(Value::as_array).filter(|a|a.len()==3).map(|a|[a[0].as_f64().unwrap_or(0.0),a[1].as_f64().unwrap_or(0.0),a[2].as_f64().unwrap_or(0.0)]).unwrap_or([0.0;3]);o.properties.insert("transform.translation".into(),serde_json::json!([current[0]+d[0],current[1]+d[1],current[2]+d[2]]));true};if moved{o.properties.insert("animation.root_motion_delta".into(),serde_json::json!(d));successes+=1}else{failures.push(failure(id,"ROOT_MOTION_FAILED",false,"VERIFY_PHYSICS_BODY"))}},Err(e)=>failures.push(failure(id,"ROOT_MOTION_FAILED",false,&e))}
+                }
+                BatchAction::AddAnimationEvent { clip, event } => {
+                    let result=self.rigging.as_mut().and_then(|m|m.rigs.get_mut(id)).ok_or_else(||"object has no rig".to_owned()).and_then(|r|r.add_event(clip,event.clone()));
+                    match result{Ok(())=>{o.properties.insert("animation.last_event".into(),Value::String(event.name.clone()));successes+=1},Err(e)=>failures.push(failure(id,"INVALID_ANIMATION_EVENT",false,&e))}
+                }
+                BatchAction::PlayAnimation { clip, from_time, to_time, weight } => {
+                    let result=self.rigging.as_mut().and_then(|m|m.rigs.get_mut(id)).ok_or_else(||"object has no rig".to_owned()).and_then(|r|{r.blend_clip(clip,*to_time,*weight)?;r.events_between(clip,*from_time,*to_time)});
+                    match result{Ok(events)=>{o.properties.insert("animation.emitted_events".into(),serde_json::json!(events));o.properties.insert("animation.playhead".into(),serde_json::json!(to_time));successes+=1},Err(e)=>failures.push(failure(id,"ANIMATION_PLAYBACK_FAILED",false,&e))}
                 }
                 _ => failures.push(failure(id, "INVALID_ACTION", false, "FIX_ACTION")),
             }

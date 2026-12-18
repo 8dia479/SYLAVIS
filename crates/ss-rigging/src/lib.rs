@@ -29,10 +29,25 @@ pub struct VertexInfluence {
     pub weight: f64,
 }
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+pub struct MorphTarget { pub name:String, #[serde(default)] pub deltas:Vec<VertexDelta> }
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+pub struct VertexDelta { pub vertex:usize, pub delta:[f64;3] }
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+pub struct MorphKeyframe { pub target:String, pub time:f64, pub weight:f64 }
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+pub struct AnimationEvent { pub time:f64, pub name:String, #[serde(default)] pub payload:serde_json::Value }
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(tag="kind",rename_all="snake_case")]
+pub enum ConstraintKind { CopyPosition{source:String}, CopyRotation{source:String}, CopyScale{source:String}, LookAt{target:[f64;3]}, LimitTranslation{min:[f64;3],max:[f64;3]}, LimitRotation{min:[f64;3],max:[f64;3]}, LimitScale{min:[f64;3],max:[f64;3]} }
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+pub struct BoneConstraint { pub name:String, pub bone:String, #[serde(default)] pub order:i32, #[serde(default="one")] pub weight:f64, #[serde(default="enabled")] pub enabled:bool, pub kind:ConstraintKind }
+fn one()->f64{1.0} fn enabled()->bool{true}
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
 pub struct RigDefinition {
     pub bones: Vec<BoneDefinition>,
-    #[serde(default)]
-    pub influences: Vec<VertexInfluence>,
+    #[serde(default)] pub influences: Vec<VertexInfluence>,
+    #[serde(default)] pub morph_targets: Vec<MorphTarget>,
+    #[serde(default)] pub constraints: Vec<BoneConstraint>,
 }
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 pub struct BoneKeyframe {
@@ -40,23 +55,27 @@ pub struct BoneKeyframe {
     pub time: f64,
     pub transform: BoneTransform,
 }
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
 pub struct AnimationClip {
     pub name: String,
     pub duration: f64,
     pub keyframes: Vec<BoneKeyframe>,
+    #[serde(default)] pub morph_keyframes:Vec<MorphKeyframe>,
+    #[serde(default)] pub events:Vec<AnimationEvent>,
+    #[serde(default)] pub root_bone:Option<String>,
 }
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 pub struct RigInstance {
     pub definition: RigDefinition,
     pub pose: BTreeMap<String, BoneTransform>,
     pub clips: BTreeMap<String, AnimationClip>,
+    #[serde(default)] pub morph_weights:Option<BTreeMap<String,f64>>,
 }
 impl RigInstance {
     pub fn new(definition: RigDefinition) -> Result<Self, String> {
         validate_definition(&definition)?;
         let pose = definition.bones.iter().map(|b| (b.name.clone(), b.rest.clone())).collect();
-        Ok(Self { definition, pose, clips: BTreeMap::new() })
+        Ok(Self { definition, pose, clips: BTreeMap::new(), morph_weights:None })
     }
     pub fn set_bone(&mut self, name: &str, transform: BoneTransform) -> Result<(), String> {
         if !self.definition.bones.iter().any(|bone| bone.name == name) { return Err(format!("unknown bone '{name}'")); }
@@ -90,6 +109,12 @@ impl RigInstance {
         self.pose.insert(joint_name.clone(), joint_pose);
         Ok(())
     }
+    pub fn morph_initialized(&self)->bool{self.morph_weights.is_some()}
+    pub fn set_morph_weight(&mut self,name:&str,weight:f64)->Result<(),String>{if !self.definition.morph_targets.iter().any(|m|m.name==name){return Err(format!("unknown morph target '{name}'"));}if !weight.is_finite()||!(0.0..=1.0).contains(&weight){return Err("morph weight must be finite and in [0,1]".into());}self.morph_weights.get_or_insert_with(BTreeMap::new).insert(name.to_owned(),weight);Ok(())}
+    pub fn create_morph_target(&mut self,target:MorphTarget)->Result<(),String>{let mut next=self.definition.clone();next.morph_targets.push(target);validate_definition(&next)?;self.definition=next;Ok(())}
+    pub fn add_constraint(&mut self,constraint:BoneConstraint)->Result<(),String>{let mut next=self.definition.clone();next.constraints.push(constraint);validate_definition(&next)?;self.definition=next;Ok(())}
+    pub fn set_constraint_enabled(&mut self,name:&str,enabled:bool)->Result<(),String>{let c=self.definition.constraints.iter_mut().find(|c|c.name==name).ok_or_else(||format!("unknown constraint '{name}'"))?;c.enabled=enabled;Ok(())}
+    pub fn add_event(&mut self,clip_name:&str,event:AnimationEvent)->Result<(),String>{let clip=self.clips.get_mut(clip_name).ok_or_else(||format!("unknown animation '{clip_name}'"))?;if event.name.trim().is_empty()||!event.time.is_finite()||!(0.0..=clip.duration).contains(&event.time){return Err("event name/time is invalid or outside clip duration".into());}clip.events.push(event);clip.events.sort_by(|a,b|a.time.total_cmp(&b.time).then_with(||a.name.cmp(&b.name)));Ok(())}
     pub fn create_clip(&mut self, clip: AnimationClip) -> Result<(), String> {
         if clip.name.trim().is_empty() || !clip.duration.is_finite() || clip.duration <= 0.0 { return Err("animation needs a name and positive finite duration".into()); }
         for key in &clip.keyframes {
@@ -97,7 +122,10 @@ impl RigInstance {
             if !key.time.is_finite() || !(0.0..=clip.duration).contains(&key.time) { return Err("keyframe time must be within clip duration".into()); }
             validate_transform(&key.transform)?;
         }
-        if clip.keyframes.is_empty() { return Err("animation clip must contain at least one keyframe".into()); }
+        for key in &clip.morph_keyframes{if !self.definition.morph_targets.iter().any(|m|m.name==key.target){return Err(format!("animation references unknown morph '{}'",key.target));}if !key.time.is_finite()||!(0.0..=clip.duration).contains(&key.time)||!key.weight.is_finite()||!(0.0..=1.0).contains(&key.weight){return Err("morph keyframe time/weight is invalid".into());}}
+        for event in &clip.events{if !event.time.is_finite()||!(0.0..=clip.duration).contains(&event.time)||event.name.trim().is_empty(){return Err("animation event needs name and in-range finite time".into());}}
+        if clip.root_bone.as_ref().is_some_and(|name|!self.definition.bones.iter().any(|b|&b.name==name)){return Err("root motion bone does not exist".into());}
+        if clip.keyframes.is_empty()&&clip.morph_keyframes.is_empty(){ return Err("animation clip must contain a bone or morph keyframe".into()); }
         self.clips.insert(clip.name.clone(), clip);
         Ok(())
     }
@@ -113,28 +141,28 @@ impl RigInstance {
             let current = self.pose.get(bone).cloned().unwrap_or_default();
             self.pose.insert(bone.to_owned(), blend_transform(&current, &sampled, weight));
         }
+        let mut morph_tracks:BTreeMap<&str,Vec<&MorphKeyframe>>=BTreeMap::new();for key in &clip.morph_keyframes{morph_tracks.entry(&key.target).or_default().push(key);}
+        for (target,mut keys) in morph_tracks{keys.sort_by(|a,b|a.time.total_cmp(&b.time));let sampled=sample_scalar(&keys,t);let current=self.morph_weights.as_ref().and_then(|m|m.get(target)).copied().unwrap_or(0.0);self.set_morph_weight(target,current+(sampled-current)*weight)?;}
         Ok(())
     }
+    /// Events crossed by a tick interval; wrapped intervals emit tail then head, ties sort by name.
+    pub fn events_between(&self,name:&str,from:f64,to:f64)->Result<Vec<AnimationEvent>,String>{let clip=self.clips.get(name).ok_or_else(||format!("unknown animation '{name}'"))?;if !from.is_finite()||!to.is_finite(){return Err("event interval must be finite".into());}let mut crossed:Vec<_>=if to>=from{clip.events.iter().filter(|e|e.time>from&&e.time<=to).cloned().collect()}else{clip.events.iter().filter(|e|e.time>from&&e.time<=clip.duration).chain(clip.events.iter().filter(|e|e.time>=0.0&&e.time<=to)).cloned().collect()};crossed.sort_by(|a,b|{let order=if to>=from{a.time.total_cmp(&b.time)}else{b.time.total_cmp(&a.time)};order.then_with(||a.name.cmp(&b.name))});Ok(crossed)}
+    pub fn root_motion_delta(&self,name:&str,from:f64,to:f64)->Result<[f64;3],String>{let clip=self.clips.get(name).ok_or_else(||format!("unknown animation '{name}'"))?;let root=clip.root_bone.clone().or_else(||self.definition.bones.iter().find(|b|b.parent.is_none()).map(|b|b.name.clone())).ok_or("root motion requires a root bone")?;let mut keys:Vec<_>=clip.keyframes.iter().filter(|k|k.bone==root).collect();if keys.is_empty(){return Err(format!("clip has no root track for '{root}'"));}keys.sort_by(|a,b|a.time.total_cmp(&b.time));let a=sample(&keys,from.clamp(0.0,clip.duration));let b=sample(&keys,to.clamp(0.0,clip.duration));Ok(std::array::from_fn(|i|b.translation[i]-a.translation[i]))}
+    pub fn evaluate_constraints(&self)->Result<BTreeMap<String,BoneTransform>,String>{self.constrained_pose()}
+    fn constrained_pose(&self)->Result<BTreeMap<String,BoneTransform>,String>{let mut pose=self.pose.clone();let mut constraints:Vec<_>=self.definition.constraints.iter().filter(|c|c.enabled).collect();constraints.sort_by_key(|c|(c.order,c.name.as_str()));
+        for c in constraints.iter().filter(|c|!matches!(&c.kind,ConstraintKind::LookAt{..})){let target=pose.get(&c.bone).cloned().unwrap_or_else(||self.definition.bones.iter().find(|b|b.name==c.bone).unwrap().rest.clone());let mut next=target.clone();match &c.kind{ConstraintKind::CopyPosition{source}=>{let v=&pose[source];next.translation=std::array::from_fn(|i|target.translation[i]+(v.translation[i]-target.translation[i])*c.weight)},ConstraintKind::CopyRotation{source}=>{let v=&pose[source];next.rotation=std::array::from_fn(|i|target.rotation[i]+(v.rotation[i]-target.rotation[i])*c.weight)},ConstraintKind::CopyScale{source}=>{let v=&pose[source];next.scale=std::array::from_fn(|i|target.scale[i]+(v.scale[i]-target.scale[i])*c.weight)},ConstraintKind::LimitTranslation{min,max}=>next.translation=std::array::from_fn(|i|target.translation[i].clamp(min[i],max[i])),ConstraintKind::LimitRotation{min,max}=>next.rotation=std::array::from_fn(|i|target.rotation[i].clamp(min[i],max[i])),ConstraintKind::LimitScale{min,max}=>next.scale=std::array::from_fn(|i|target.scale[i].clamp(min[i].max(1e-6),max[i])),ConstraintKind::LookAt{..}=>{},}pose.insert(c.bone.clone(),next);}
+        for c in constraints.iter().filter(|c|matches!(&c.kind,ConstraintKind::LookAt{..})){if let ConstraintKind::LookAt{target}=&c.kind{let worlds=world_transforms(&self.definition.bones,&pose)?;let (origin,_,_)=worlds[&c.bone];let d=Vec3::new(target[0]-origin.x,target[1]-origin.y,target[2]-origin.z);let yaw=d.y.atan2(d.x);let pitch=d.z.atan2(d.x.hypot(d.y));let t=pose.get_mut(&c.bone).unwrap();t.rotation[2]+= (yaw-t.rotation[2])*c.weight;t.rotation[1]+=(pitch-t.rotation[1])*c.weight;}}
+        Ok(pose)}
     pub fn deform_mesh(&self, mesh: &mut PolyMesh) -> Result<(), String> {
-        if self.definition.influences.is_empty() { return Ok(()); }
-        let worlds = world_transforms(&self.definition.bones, &self.pose)?;
-        let mut by_vertex: BTreeMap<usize, Vec<(&str, f64)>> = BTreeMap::new();
-        for influence in &self.definition.influences {
-            if influence.vertex >= mesh.verts.len() { return Err(format!("skin vertex {} is outside mesh", influence.vertex)); }
-            by_vertex.entry(influence.vertex).or_default().push((&influence.bone, influence.weight));
-        }
-        for (vertex, weights) in by_vertex {
-            let original = mesh.verts[vertex];
-            let mut sum = Vec3::ZERO;
-            let mut total = 0.0;
-            for (bone, weight) in weights {
-                let Some((translation, rotation, scale)) = worlds.get(bone) else { return Err(format!("skin references unknown bone '{bone}'")); };
-                sum = sum + transform_point(original, *translation, *rotation, *scale) * weight;
-                total += weight;
-            }
-            mesh.verts[vertex] = sum + original * (1.0-total);
-        }
-        Ok(())
+        // Morph targets are applied in object space before linear-blend skinning.
+        let mut base=mesh.verts.clone();
+        if let Some(weights)=&self.morph_weights{for morph in &self.definition.morph_targets{let w=weights.get(&morph.name).copied().unwrap_or(0.0);for delta in &morph.deltas{if delta.vertex>=base.len(){return Err(format!("morph '{}' vertex {} outside mesh",morph.name,delta.vertex));}base[delta.vertex]=base[delta.vertex]+Vec3::from_array(delta.delta)*w;}}}
+        if self.definition.influences.is_empty(){mesh.verts=base;return Ok(());}
+        let pose=self.constrained_pose()?;let worlds=world_transforms(&self.definition.bones,&pose)?;
+        let mut by_vertex:BTreeMap<usize,Vec<(&str,f64)>>=BTreeMap::new();
+        for influence in &self.definition.influences{if influence.vertex>=base.len(){return Err(format!("skin vertex {} is outside mesh",influence.vertex));}by_vertex.entry(influence.vertex).or_default().push((&influence.bone,influence.weight));}
+        for (vertex,weights) in by_vertex{let original=base[vertex];let mut sum=Vec3::ZERO;let mut total=0.0;for (bone,weight) in weights{let Some((translation,rotation,scale))=worlds.get(bone)else{return Err(format!("skin references unknown bone '{bone}'"));};sum=sum+transform_point(original,*translation,*rotation,*scale)*weight;total+=weight;}base[vertex]=sum+original*(1.0-total);}
+        mesh.verts=base;Ok(())
     }
 }
 fn validate_transform(t: &BoneTransform) -> Result<(), String> {
@@ -150,9 +178,15 @@ fn validate_definition(d: &RigDefinition) -> Result<(), String> {
         if b.parent.as_ref().is_some_and(|p| !names.contains(p.as_str())) { return Err(format!("bone '{}' has missing parent", b.name)); }
     }
     for (i,b) in d.bones.iter().enumerate() { let mut cur=b.parent.as_deref(); let mut seen=BTreeSet::from([b.name.as_str()]); while let Some(name)=cur { if !seen.insert(name) { return Err("rig hierarchy contains a cycle".into()); } cur=d.bones.iter().find(|p|p.name==name).and_then(|p|p.parent.as_deref()); if seen.len()>i+d.bones.len()+1 { return Err("invalid hierarchy".into()); } } }
+    let morph_names:BTreeSet<_>=d.morph_targets.iter().map(|m|m.name.as_str()).collect();if morph_names.len()!=d.morph_targets.len()||d.morph_targets.iter().any(|m|m.name.trim().is_empty()){return Err("morph target names must be nonempty and unique".into());}for m in &d.morph_targets{let mut vertices=BTreeSet::new();for delta in &m.deltas{if !vertices.insert(delta.vertex)||delta.delta.iter().any(|v|!v.is_finite()){return Err(format!("morph '{}' has duplicate vertex or non-finite delta",m.name));}}}
+    let constraint_names:BTreeSet<_>=d.constraints.iter().map(|c|c.name.as_str()).collect();if constraint_names.len()!=d.constraints.len(){return Err("constraint names must be unique".into());}for c in &d.constraints{if c.name.trim().is_empty()||!names.contains(c.bone.as_str())||!c.weight.is_finite()||!(0.0..=1.0).contains(&c.weight){return Err(format!("constraint '{}' has invalid bone or weight",c.name));}match &c.kind{ConstraintKind::CopyPosition{source}|ConstraintKind::CopyRotation{source}|ConstraintKind::CopyScale{source}if !names.contains(source.as_str())=>return Err(format!("constraint '{}' references missing source",c.name)),ConstraintKind::LookAt{target}if target.iter().any(|v|!v.is_finite())=>return Err("look-at target must be finite".into()),ConstraintKind::LimitTranslation{min,max}|ConstraintKind::LimitRotation{min,max}|ConstraintKind::LimitScale{min,max}if min.iter().chain(max.iter()).any(|v|!v.is_finite())|| (0..3).any(|i|min[i]>max[i])=>return Err(format!("constraint '{}' has invalid limits",c.name)),_=>{}}}
     let mut sums=BTreeMap::<usize,f64>::new();
     for i in &d.influences { if !names.contains(i.bone.as_str()) || !i.weight.is_finite() || i.weight < 0.0 { return Err("skin influence has invalid bone or weight".into()); } *sums.entry(i.vertex).or_default() += i.weight; }
     if sums.values().any(|sum| *sum > 1.000001) { return Err("per-vertex skin weights must sum to at most one".into()); }
+    let morph_names:BTreeSet<_>=d.morph_targets.iter().map(|m|m.name.as_str()).collect();
+    if morph_names.len()!=d.morph_targets.len() || d.morph_targets.iter().any(|m|m.name.trim().is_empty()){return Err("morph target names must be nonempty and unique".into());}
+    for morph in &d.morph_targets{let mut vertices=BTreeSet::new();for delta in &morph.deltas{if !vertices.insert(delta.vertex)||delta.delta.iter().any(|v|!v.is_finite()){return Err(format!("morph '{}' has duplicate vertex or nonfinite delta",morph.name));}}}
+    let mut constraint_names=BTreeSet::new();for c in &d.constraints{if c.name.trim().is_empty()||!constraint_names.insert(c.name.as_str())||!names.contains(c.bone.as_str())||!c.weight.is_finite()||!(0.0..=1.0).contains(&c.weight){return Err("constraint name, bone, or weight is invalid".into());}match &c.kind{ConstraintKind::CopyPosition{source}|ConstraintKind::CopyRotation{source}|ConstraintKind::CopyScale{source} if !names.contains(source.as_str())=>return Err(format!("constraint '{}' references missing source",c.name)),ConstraintKind::LimitTranslation{min,max}|ConstraintKind::LimitRotation{min,max}|ConstraintKind::LimitScale{min,max} if (0..3).any(|i|!min[i].is_finite()||!max[i].is_finite()||min[i]>max[i])=>return Err(format!("constraint '{}' has invalid limits",c.name)),ConstraintKind::LookAt{target} if target.iter().any(|v|!v.is_finite())=>return Err(format!("constraint '{}' has invalid target",c.name)),_=>{}}}
     Ok(())
 }
 fn rotate(p: Vec3, r: [f64;3]) -> Vec3 { p.rotate_x(r[0]).rotate_y(r[1]).rotate_z(r[2]) }
@@ -170,6 +204,7 @@ fn world_transforms(bones:&[BoneDefinition], pose:&BTreeMap<String,BoneTransform
 }
 fn quat_to_euler(q:[f32;4])->[f64;3]{let (x,y,z,w)=(q[0] as f64,q[1] as f64,q[2] as f64,q[3] as f64);let rx=(2.0*(w*x+y*z)).atan2(1.0-2.0*(x*x+y*y));let sy=(2.0*(w*y-z*x)).clamp(-1.0,1.0);let ry=sy.asin();let rz=(2.0*(w*z+x*y)).atan2(1.0-2.0*(y*y+z*z));[rx,ry,rz]}
 fn blend_transform(a:&BoneTransform,b:&BoneTransform,w:f64)->BoneTransform { let blend=|x:f64,y:f64|x+(y-x)*w; BoneTransform { translation:std::array::from_fn(|i|blend(a.translation[i],b.translation[i])),rotation:std::array::from_fn(|i|blend(a.rotation[i],b.rotation[i])),scale:std::array::from_fn(|i|blend(a.scale[i],b.scale[i])) } }
+fn sample_scalar(keys:&[&MorphKeyframe],t:f64)->f64{if t<=keys[0].time{return keys[0].weight;}for pair in keys.windows(2){if t<=pair[1].time{let d=(pair[1].time-pair[0].time).max(1e-9);return pair[0].weight+(pair[1].weight-pair[0].weight)*(t-pair[0].time)/d;}}keys.last().unwrap().weight}
 fn sample(keys:&[&BoneKeyframe],t:f64)->BoneTransform { if t<=keys[0].time{return keys[0].transform.clone();} for pair in keys.windows(2){if t<=pair[1].time {let d=(pair[1].time-pair[0].time).max(1e-9);return blend_transform(&pair[0].transform,&pair[1].transform,(t-pair[0].time)/d);}} keys.last().unwrap().transform.clone() }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -190,15 +225,15 @@ pub fn export_gltf(path:impl AsRef<std::path::Path>,mesh:&PolyMesh,rig:Option<&R
     let positions:Vec<f32>=mesh.verts.iter().flat_map(|v|[v.x as f32,v.y as f32,v.z as f32]).collect();let pmin=[mesh.verts.iter().map(|v|v.x as f32).fold(f32::INFINITY,f32::min),mesh.verts.iter().map(|v|v.y as f32).fold(f32::INFINITY,f32::min),mesh.verts.iter().map(|v|v.z as f32).fold(f32::INFINITY,f32::min)];let pmax=[mesh.verts.iter().map(|v|v.x as f32).fold(f32::NEG_INFINITY,f32::max),mesh.verts.iter().map(|v|v.y as f32).fold(f32::NEG_INFINITY,f32::max),mesh.verts.iter().map(|v|v.z as f32).fold(f32::NEG_INFINITY,f32::max)];
     let pos=accessor_f32(&mut bin,&mut views,&mut accessors,&positions,3,"VEC3",Some((pmin.to_vec(),pmax.to_vec())),34962);
     let mut indices=Vec::<u32>::new();for face in &mesh.faces{if face.verts.len()<3{continue;}for i in 1..face.verts.len()-1{indices.extend([face.verts[0] as u32,face.verts[i] as u32,face.verts[i+1] as u32]);}}if indices.is_empty(){return Err("glTF export requires at least one triangle".into());}let idx=accessor_u32(&mut bin,&mut views,&mut accessors,&indices);
-    let mut attributes=serde_json::Map::new();attributes.insert("POSITION".into(),serde_json::json!(pos));let mut warnings=Vec::new();
+    let mut attributes=serde_json::Map::new();attributes.insert("POSITION".into(),serde_json::json!(pos));let mut warnings=Vec::new();let mut morph_json=Vec::new();
     let mut nodes=vec![serde_json::json!({"name":"Mesh","mesh":0})];let mut skins=Vec::new();let mut animations=Vec::new();let mut root_nodes=vec![0usize];
-    if let Some(rig)=rig {validate_definition(rig)?;let names:BTreeMap<_,_>=rig.bones.iter().enumerate().map(|(i,b)|(b.name.as_str(),i+1)).collect();let mut joint_data=vec![0u16;mesh.verts.len()*4];let mut weight_data=vec![0f32;mesh.verts.len()*4];let mut per_vertex=BTreeMap::<usize,Vec<(usize,f32)>>::new();for inf in &rig.influences{if inf.vertex>=mesh.verts.len(){return Err(format!("skin vertex {} outside exported mesh",inf.vertex));}per_vertex.entry(inf.vertex).or_default().push((*names.get(inf.bone.as_str()).ok_or_else(||format!("unknown skin bone {}",inf.bone))?,inf.weight as f32));}for (v,mut influences) in per_vertex{influences.sort_by(|a,b|b.1.total_cmp(&a.1));if influences.len()>4{warnings.push(format!("vertex {v}: export truncates {} influences to four",influences.len()));}for (k,(joint,weight)) in influences.into_iter().take(4).enumerate(){joint_data[v*4+k]=(joint-1) as u16;weight_data[v*4+k]=weight;}}
+    if let Some(rig)=rig {validate_definition(rig)?;if !rig.constraints.is_empty(){warnings.push("glTF has no portable mapping for SYLAVIS bone constraints; constraints were omitted".into());}for morph in &rig.morph_targets{let mut deltas=vec![[0.0f32;3];mesh.verts.len()];for delta in &morph.deltas{if delta.vertex>=mesh.verts.len(){return Err(format!("morph '{}' vertex outside exported mesh",morph.name));}deltas[delta.vertex]=delta.delta.map(|v|v as f32);}let values:Vec<f32>=deltas.into_iter().flatten().collect();let a=accessor_f32(&mut bin,&mut views,&mut accessors,&values,3,"VEC3",None,34962);morph_json.push(serde_json::json!({"POSITION":a}));}let names:BTreeMap<_,_>=rig.bones.iter().enumerate().map(|(i,b)|(b.name.as_str(),i+1)).collect();let mut joint_data=vec![0u16;mesh.verts.len()*4];let mut weight_data=vec![0f32;mesh.verts.len()*4];let mut per_vertex=BTreeMap::<usize,Vec<(usize,f32)>>::new();for inf in &rig.influences{if inf.vertex>=mesh.verts.len(){return Err(format!("skin vertex {} outside exported mesh",inf.vertex));}per_vertex.entry(inf.vertex).or_default().push((*names.get(inf.bone.as_str()).ok_or_else(||format!("unknown skin bone {}",inf.bone))?,inf.weight as f32));}for (v,mut influences) in per_vertex{influences.sort_by(|a,b|b.1.total_cmp(&a.1));if influences.len()>4{warnings.push(format!("vertex {v}: export truncates {} influences to four",influences.len()));}for (k,(joint,weight)) in influences.into_iter().take(4).enumerate(){joint_data[v*4+k]=(joint-1) as u16;weight_data[v*4+k]=weight;}}
         align4(&mut bin);let joff=bin.len();for j in joint_data{bin.extend(j.to_le_bytes());}views.push(serde_json::json!({"buffer":0,"byteOffset":joff,"byteLength":bin.len()-joff,"target":34962}));let ja=accessors.len();accessors.push(serde_json::json!({"bufferView":views.len()-1,"componentType":5123,"count":mesh.verts.len(),"type":"VEC4"}));align4(&mut bin);let wa=accessor_f32(&mut bin,&mut views,&mut accessors,&weight_data,4,"VEC4",None,34962);attributes.insert("JOINTS_0".into(),serde_json::json!(ja));attributes.insert("WEIGHTS_0".into(),serde_json::json!(wa));
         for (i,b) in rig.bones.iter().enumerate(){let mut node=serde_json::json!({"name":b.name,"translation":b.rest.translation,"rotation":euler_to_quat(b.rest.rotation),"scale":b.rest.scale});if let Some(parent)=&b.parent{let pi=*names.get(parent.as_str()).ok_or_else(||format!("missing parent {parent}"))?;nodes[pi]["children"].as_array_mut().unwrap().push(serde_json::json!(i+1));}else{root_nodes.push(i+1);}nodes.push(node.take());}
         nodes[0]["skin"]=serde_json::json!(0);skins.push(serde_json::json!({"joints":(0..rig.bones.len()).map(|i|i+1).collect::<Vec<_>>() }));
-        for clip in clips{let mut samplers=Vec::new();let mut channels=Vec::new();let mut grouped=BTreeMap::<&str,Vec<&BoneKeyframe>>::new();for key in &clip.keyframes{grouped.entry(&key.bone).or_default().push(key);}for (bone,mut keys) in grouped{keys.sort_by(|a,b|a.time.total_cmp(&b.time));let node=*names.get(bone).ok_or_else(||format!("animation references missing bone {bone}"))?;let times:Vec<f32>=keys.iter().map(|k|k.time as f32).collect();let input=accessor_f32(&mut bin,&mut views,&mut accessors,&times,1,"SCALAR",None,0);for (path,values,width,kind) in [("translation",keys.iter().flat_map(|k|k.transform.translation.map(|v|v as f32)).collect::<Vec<_>>(),3,"VEC3"),("scale",keys.iter().flat_map(|k|k.transform.scale.map(|v|v as f32)).collect::<Vec<_>>(),3,"VEC3"),("rotation",keys.iter().flat_map(|k|euler_to_quat(k.transform.rotation).map(|v|v as f32)).collect::<Vec<_>>(),4,"VEC4")] {let output=accessor_f32(&mut bin,&mut views,&mut accessors,&values,width,kind,None,0);let si=samplers.len();samplers.push(serde_json::json!({"input":input,"output":output,"interpolation":"LINEAR"}));channels.push(serde_json::json!({"sampler":si,"target":{"node":node,"path":path}}));}}animations.push(serde_json::json!({"name":clip.name,"samplers":samplers,"channels":channels}));}
+        for clip in clips{if !clip.events.is_empty(){warnings.push(format!("animation '{}': glTF has no standard event channel; events were omitted",clip.name));}if clip.root_bone.is_some(){warnings.push(format!("animation '{}': root-motion extraction metadata is SYLAVIS-only and was omitted",clip.name));}let mut samplers=Vec::new();let mut channels=Vec::new();let mut grouped=BTreeMap::<&str,Vec<&BoneKeyframe>>::new();for key in &clip.keyframes{grouped.entry(&key.bone).or_default().push(key);}for (bone,mut keys) in grouped{keys.sort_by(|a,b|a.time.total_cmp(&b.time));let node=*names.get(bone).ok_or_else(||format!("animation references missing bone {bone}"))?;let times:Vec<f32>=keys.iter().map(|k|k.time as f32).collect();let input=accessor_f32(&mut bin,&mut views,&mut accessors,&times,1,"SCALAR",None,0);for (path,values,width,kind) in [("translation",keys.iter().flat_map(|k|k.transform.translation.map(|v|v as f32)).collect::<Vec<_>>(),3,"VEC3"),("scale",keys.iter().flat_map(|k|k.transform.scale.map(|v|v as f32)).collect::<Vec<_>>(),3,"VEC3"),("rotation",keys.iter().flat_map(|k|euler_to_quat(k.transform.rotation).map(|v|v as f32)).collect::<Vec<_>>(),4,"VEC4")] {let output=accessor_f32(&mut bin,&mut views,&mut accessors,&values,width,kind,None,0);let si=samplers.len();samplers.push(serde_json::json!({"input":input,"output":output,"interpolation":"LINEAR"}));channels.push(serde_json::json!({"sampler":si,"target":{"node":node,"path":path}}));}}if !clip.morph_keyframes.is_empty()&&!rig.morph_targets.is_empty(){let mut times:Vec<f64>=clip.morph_keyframes.iter().map(|k|k.time).collect();times.sort_by(f64::total_cmp);times.dedup_by(|a,b|a.to_bits()==b.to_bits());let inputs:Vec<f32>=times.iter().map(|t|*t as f32).collect();let input=accessor_f32(&mut bin,&mut views,&mut accessors,&inputs,1,"SCALAR",None,0);let mut values=Vec::new();for t in &times{for morph in &rig.morph_targets{let mut keys:Vec<_>=clip.morph_keyframes.iter().filter(|k|k.target==morph.name).collect();keys.sort_by(|a,b|a.time.total_cmp(&b.time));values.push(if keys.is_empty(){0.0}else{sample_scalar(&keys,*t) as f32});}}let output=accessor_f32(&mut bin,&mut views,&mut accessors,&values,1,"SCALAR",None,0);let si=samplers.len();samplers.push(serde_json::json!({"input":input,"output":output,"interpolation":"LINEAR"}));channels.push(serde_json::json!({"sampler":si,"target":{"node":0,"path":"weights"}}));}animations.push(serde_json::json!({"name":clip.name,"samplers":samplers,"channels":channels}));}
     }
-    let material=mesh.materials.first().cloned().unwrap_or_default();let mut primitives=serde_json::json!([{"attributes":attributes,"indices":idx,"material":0,"mode":4}]);let json=serde_json::json!({"asset":{"version":"2.0","generator":"SYLAVIS"},"scene":0,"scenes":[{"nodes":root_nodes}],"nodes":nodes,"meshes":[{"primitives":primitives}],"materials":[{"name":material.name,"pbrMetallicRoughness":{"baseColorFactor":material.color,"metallicFactor":material.metallic,"roughnessFactor":material.roughness},"doubleSided":material.double_sided}],"skins":skins,"animations":animations,"buffers":[{"byteLength":bin.len(),"uri":if ext=="gltf"{format!("data:application/octet-stream;base64,{}",base64(&bin))}else{String::new()}}],"bufferViews":views,"accessors":accessors});let mut json=json;if ext=="glb"{json["buffers"][0].as_object_mut().unwrap().remove("uri");}let mut json_bytes=serde_json::to_vec(&json).map_err(|e|e.to_string())?;
+    let material=mesh.materials.first().cloned().unwrap_or_default();let mut primitives=serde_json::json!([{"attributes":attributes,"indices":idx,"material":0,"mode":4,"targets":morph_json}]);let default_weights=rig.map(|r|r.morph_targets.iter().map(|_|0.0).collect::<Vec<f64>>()).unwrap_or_default();if !default_weights.is_empty(){nodes[0]["weights"]=serde_json::json!(default_weights);}let json=serde_json::json!({"asset":{"version":"2.0","generator":"SYLAVIS"},"scene":0,"scenes":[{"nodes":root_nodes}],"nodes":nodes,"meshes":[{"primitives":primitives,"weights":default_weights}],"materials":[{"name":material.name,"pbrMetallicRoughness":{"baseColorFactor":material.color,"metallicFactor":material.metallic,"roughnessFactor":material.roughness},"doubleSided":material.double_sided}],"skins":skins,"animations":animations,"buffers":[{"byteLength":bin.len(),"uri":if ext=="gltf"{format!("data:application/octet-stream;base64,{}",base64(&bin))}else{String::new()}}],"bufferViews":views,"accessors":accessors});if default_weights.is_empty(){json["meshes"][0].as_object_mut().unwrap().remove("weights");json["meshes"][0]["primitives"][0].as_object_mut().unwrap().remove("targets");}let mut json=json;if ext=="glb"{json["buffers"][0].as_object_mut().unwrap().remove("uri");}let mut json_bytes=serde_json::to_vec(&json).map_err(|e|e.to_string())?;
     if ext=="gltf"{std::fs::write(path,json_bytes).map_err(|e|e.to_string())?;}else{while json_bytes.len()%4!=0{json_bytes.push(b' ');}align4(&mut bin);let total=12+8+json_bytes.len()+8+bin.len();let mut glb=Vec::with_capacity(total);glb.extend(0x46546c67u32.to_le_bytes());glb.extend(2u32.to_le_bytes());glb.extend((total as u32).to_le_bytes());glb.extend((json_bytes.len() as u32).to_le_bytes());glb.extend(0x4e4f534au32.to_le_bytes());glb.extend(json_bytes);glb.extend((bin.len() as u32).to_le_bytes());glb.extend(0x004e4942u32.to_le_bytes());glb.extend(bin);std::fs::write(path,glb).map_err(|e|e.to_string())?;}
     Ok(GltfExportReport{warnings})
 }
@@ -234,33 +269,51 @@ pub fn import_gltf(path: impl AsRef<std::path::Path>) -> Result<GltfImportReport
             let pbr=primitive.material().pbr_metallic_roughness(); let factor=pbr.base_color_factor();
             output.materials.push(Material{name:primitive.material().name().unwrap_or("gltf-material").into(),color:factor,metallic:pbr.metallic_factor(),roughness:pbr.roughness_factor(),..Default::default()});
             report.meshes.push(output);
-            if primitive.get(&gltf::Semantic::Joints(0)).is_some() { report.warnings.push(format!("mesh '{}' includes skin attributes; skin adaptation pending",mesh.name().unwrap_or("<unnamed>"))); }
+            if primitive.get(&gltf::Semantic::Joints(0)).is_some() && document.skins().next().is_none() { report.warnings.push(format!("mesh '{}' includes joint attributes but no glTF skin",mesh.name().unwrap_or("<unnamed>"))); }
         }
     }
+    let mut morph_targets=Vec::new();
+    for mesh in document.meshes(){for primitive in mesh.primitives(){let reader=primitive.reader(|buffer|Some(&buffers[buffer.index()]));for (index,(positions,_,_)) in reader.read_morph_targets().enumerate(){if let Some(positions)=positions{let deltas=positions.enumerate().map(|(vertex,d)|VertexDelta{vertex,delta:d.map(f64::from)}).collect();morph_targets.push(MorphTarget{name:format!("mesh{}_morph{index}",mesh.index()),deltas});}}}}
     if let Some(skin)=document.skins().next() {
         let joints:Vec<_>=skin.joints().collect();
         let names:BTreeMap<usize,String>=joints.iter().map(|n|(n.index(),n.name().unwrap_or("bone").to_owned())).collect();
         let bones=joints.iter().map(|node|{let (t,q,s)=node.transform().decomposed();let parent=document.nodes().find(|n|n.children().any(|c|c.index()==node.index())).and_then(|n|names.get(&n.index()).cloned());BoneDefinition{name:names[&node.index()].clone(),parent,rest:BoneTransform{translation:t.map(f64::from),rotation:quat_to_euler(q),scale:s.map(f64::from)}}}).collect();
         let mut influences=Vec::new();let mut base=0usize;
         for node in document.nodes(){let (Some(mesh),Some(node_skin))=(node.mesh(),node.skin()) else{continue};if node_skin.index()!=skin.index(){continue;}for primitive in mesh.primitives(){let reader=primitive.reader(|buffer|Some(&buffers[buffer.index()]));if let (Some(js),Some(ws))=(reader.read_joints(0),reader.read_weights(0)){for (vertex,(j,w)) in js.into_u16().zip(ws.into_f32()).enumerate(){for k in 0..4{if w[k]>0.0{if let Some(bone)=joints.get(j[k] as usize){influences.push(VertexInfluence{vertex:base+vertex,bone:names[&bone.index()].clone(),weight:w[k] as f64});}}}}}base+=primitive.get(&gltf::Semantic::Positions).map_or(0,|a|a.count());}}
-        let rig=RigDefinition{bones,influences};if let Err(error)=validate_definition(&rig){report.warnings.push(format!("glTF skin mapping warning: {error}"));}else{report.rig=Some(rig);}
+        let rig=RigDefinition{bones,influences,morph_targets:morph_targets.clone(),constraints:Vec::new()};if let Err(error)=validate_definition(&rig){report.warnings.push(format!("glTF skin mapping warning: {error}"));}else{report.rig=Some(rig);}
+    }
+    if report.rig.is_none() && !morph_targets.is_empty() {
+        let root = BoneDefinition { name: "morph_root".into(), parent: None, rest: BoneTransform::default() };
+        report.rig = Some(RigDefinition { bones: vec![root], influences: Vec::new(), morph_targets: morph_targets.clone(), constraints: Vec::new() });
     }
     for animation in document.animations() {
-        let Some(rig)=report.rig.as_ref() else { report.warnings.push(format!("animation '{}' was skipped because no matching mapped skin exists",animation.name().unwrap_or("<unnamed>"))); continue; };
-        let mut tracks:BTreeMap<(String,u64),BoneTransform>=BTreeMap::new();let mut duration=0.0f64;
+        let Some(rig)=report.rig.as_ref() else { report.warnings.push(format!("animation '{}' skipped: no mapped rig or morph targets",animation.name().unwrap_or("<unnamed>"))); continue; };
+        let mut tracks:BTreeMap<(String,u64),BoneTransform>=BTreeMap::new();
+        let mut morph_keys=Vec::new();let mut duration=0.0f64;
         for channel in animation.channels(){
-            let node=channel.target().node();let Some(bone)=rig.bones.iter().find(|b|b.name==node.name().unwrap_or("bone")) else{report.warnings.push(format!("animation '{}' targets unmapped node '{}'",animation.name().unwrap_or("<unnamed>"),node.name().unwrap_or("<unnamed>")));continue;};
-            let reader=channel.reader(|buffer|Some(&buffers[buffer.index()]));let Some(inputs)=reader.read_inputs() else{continue};let times:Vec<f32>=inputs.collect();duration=duration.max(times.last().copied().unwrap_or(0.0) as f64);
-            let Some(outputs)=reader.read_outputs() else{continue};
+            let node=channel.target().node();let reader=channel.reader(|buffer|Some(&buffers[buffer.index()]));let Some(inputs)=reader.read_inputs() else{continue};let times:Vec<f32>=inputs.collect();duration=duration.max(times.last().copied().unwrap_or(0.0) as f64);let Some(outputs)=reader.read_outputs()else{continue};
             match outputs {
-                gltf::animation::util::ReadOutputs::Translations(values)=>for (time,value) in times.iter().zip(values){let key=(bone.name.clone(),(f64::from(*time)*1_000_000.0) as u64);let t=tracks.entry(key).or_insert_with(||bone.rest.clone());t.translation=value.map(f64::from);},
-                gltf::animation::util::ReadOutputs::Scales(values)=>for (time,value) in times.iter().zip(values){let key=(bone.name.clone(),(f64::from(*time)*1_000_000.0) as u64);let t=tracks.entry(key).or_insert_with(||bone.rest.clone());t.scale=value.map(f64::from);},
-                gltf::animation::util::ReadOutputs::Rotations(values)=>for (time,value) in times.iter().zip(values.into_f32()){let key=(bone.name.clone(),(f64::from(*time)*1_000_000.0) as u64);let t=tracks.entry(key).or_insert_with(||bone.rest.clone());t.rotation=quat_to_euler(value);},
-                gltf::animation::util::ReadOutputs::MorphTargetWeights(_)=>report.warnings.push(format!("animation '{}' contains morph weights (shape keys are not in 5B-1)",animation.name().unwrap_or("<unnamed>"))),
+                gltf::animation::util::ReadOutputs::MorphTargetWeights(values)=>{
+                    let Some(mesh)=node.mesh() else{report.warnings.push("morph-weight animation targets a node without a mesh".into());continue;};let weights:Vec<f32>=values.into_f32().collect();let target_count=mesh.primitives().next().map_or(0,|p|p.morph_targets().len());
+                    if target_count==0{report.warnings.push(format!("animation '{}' targets missing morph targets",animation.name().unwrap_or("<unnamed>")));continue;}
+                    for (frame,time) in times.iter().enumerate(){for target in 0..target_count{if let Some(value)=weights.get(frame*target_count+target){morph_keys.push(MorphKeyframe{target:format!("mesh{}_morph{target}",mesh.index()),time:*time as f64,weight:(*value as f64).clamp(0.0,1.0)});}}}
+                }
+                gltf::animation::util::ReadOutputs::Translations(values)=>{
+                    let Some(bone)=rig.bones.iter().find(|b|b.name==node.name().unwrap_or("bone"))else{report.warnings.push(format!("animation '{}' targets unmapped node '{}'",animation.name().unwrap_or("<unnamed>"),node.name().unwrap_or("<unnamed>")));continue;};
+                    for (time,value) in times.iter().zip(values){let key=(bone.name.clone(),(f64::from(*time)*1_000_000.0) as u64);let t=tracks.entry(key).or_insert_with(||bone.rest.clone());t.translation=value.map(f64::from);}
+                }
+                gltf::animation::util::ReadOutputs::Scales(values)=>{
+                    let Some(bone)=rig.bones.iter().find(|b|b.name==node.name().unwrap_or("bone"))else{continue;};
+                    for (time,value) in times.iter().zip(values){let key=(bone.name.clone(),(f64::from(*time)*1_000_000.0) as u64);let t=tracks.entry(key).or_insert_with(||bone.rest.clone());t.scale=value.map(f64::from);}
+                }
+                gltf::animation::util::ReadOutputs::Rotations(values)=>{
+                    let Some(bone)=rig.bones.iter().find(|b|b.name==node.name().unwrap_or("bone"))else{continue;};
+                    for (time,value) in times.iter().zip(values.into_f32()){let key=(bone.name.clone(),(f64::from(*time)*1_000_000.0) as u64);let t=tracks.entry(key).or_insert_with(||bone.rest.clone());t.rotation=quat_to_euler(value);}
+                }
             }
         }
         let keyframes=tracks.into_iter().map(|((bone,time),transform)|BoneKeyframe{bone,time:time as f64/1_000_000.0,transform}).collect::<Vec<_>>();
-        if duration>0.0&&!keyframes.is_empty(){report.animations.push(AnimationClip{name:animation.name().unwrap_or("animation").to_owned(),duration,keyframes});}
+        if duration>0.0&&(!keyframes.is_empty()||!morph_keys.is_empty()){report.animations.push(AnimationClip{name:animation.name().unwrap_or("animation").to_owned(),duration,keyframes,morph_keyframes:morph_keys,..Default::default()});}
     }
     if document.materials().any(|m|m.pbr_metallic_roughness().base_color_texture().is_some()||m.normal_texture().is_some()||m.emissive_texture().is_some()) { report.warnings.push("glTF material textures are not mapped".into()); }
     if document.nodes().any(|n|n.camera().is_some()) { report.warnings.push("glTF cameras are not imported".into()); }
@@ -269,14 +322,16 @@ pub fn import_gltf(path: impl AsRef<std::path::Path>) -> Result<GltfImportReport
 
 #[cfg(test)] mod tests {
     use super::*;
-    fn basic()->RigDefinition { RigDefinition { bones:vec![BoneDefinition{name:"root".into(),parent:None,rest:BoneTransform::default()},BoneDefinition{name:"tip".into(),parent:Some("root".into()),rest:BoneTransform{translation:[0.0,1.0,0.0],..Default::default()}}],influences:vec![] } }
+    fn basic()->RigDefinition { RigDefinition { bones:vec![BoneDefinition{name:"root".into(),parent:None,rest:BoneTransform::default()},BoneDefinition{name:"tip".into(),parent:Some("root".into()),rest:BoneTransform{translation:[0.0,1.0,0.0],..Default::default()}}],influences:vec![],..Default::default() } }
     #[test] fn cc0_gltf_sample_skin_animation_maps_and_changes_renderer_pixels(){let path=std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/assets/triangle_skin_anim.gltf");let mut imported=import_gltf(path).unwrap();assert!(!imported.meshes.is_empty());assert_eq!(imported.meshes[0].materials[0].color[0],0.85);let mut rig=RigInstance::new(imported.rig.take().expect("sample skin maps")).unwrap();assert_eq!(rig.definition.influences.len(),3);assert_eq!(imported.animations.len(),1);rig.create_clip(imported.animations.remove(0)).unwrap();rig.blend_clip("Slide",1.0,1.0).unwrap();let mut posed=imported.meshes.remove(0);let rest=posed.clone();rig.deform_mesh(&mut posed).unwrap();let options=sculta_core::render::PreviewOptions{tier:sculta_core::render::RenderTier::Fast,..Default::default()};let before=sculta_core::render::render_view_png_with_options(&rest,256,"iso",options).unwrap();let after=sculta_core::render::render_view_png_with_options(&posed,256,"iso",options).unwrap();assert_ne!(before,after,"CC0 glTF animation changes Phase 3 output pixels");}
     #[test] fn gltf_gltf_and_glb_roundtrip_skin_clip_and_render_pose(){
         let mut mesh=sculta_core::primitives::make_box(1.0,1.0,1.0,0);let baseline=mesh.clone();
-        let definition=RigDefinition{bones:vec![BoneDefinition{name:"root".into(),parent:None,rest:BoneTransform::default()}],influences:(0..mesh.verts.len()).map(|vertex|VertexInfluence{vertex,bone:"root".into(),weight:1.0}).collect()};
-        let clip=AnimationClip{name:"slide".into(),duration:1.0,keyframes:vec![BoneKeyframe{bone:"root".into(),time:0.0,transform:BoneTransform::default()},BoneKeyframe{bone:"root".into(),time:1.0,transform:BoneTransform{scale:[1.8,1.0,1.0],..Default::default()}}]};
+        let definition=RigDefinition{bones:vec![BoneDefinition{name:"root".into(),parent:None,rest:BoneTransform::default()}],influences:(0..mesh.verts.len()).map(|vertex|VertexInfluence{vertex,bone:"root".into(),weight:1.0}).collect(),..Default::default()};
+        let clip=AnimationClip{name:"slide".into(),duration:1.0,keyframes:vec![BoneKeyframe{bone:"root".into(),time:0.0,transform:BoneTransform::default()},BoneKeyframe{bone:"root".into(),time:1.0,transform:BoneTransform{scale:[1.8,1.0,1.0],..Default::default()}}],..Default::default()};
         for ext in ["gltf","glb"]{let path=std::env::temp_dir().join(format!("ss-rig-test-{}-{ext}.{ext}",std::process::id()));export_gltf(&path,&mesh,Some(&definition),std::slice::from_ref(&clip)).unwrap();let mut imported=import_gltf(&path).unwrap();assert!(!imported.meshes.is_empty());assert!(imported.rig.is_some());assert_eq!(imported.animations.len(),1);let mut runtime=RigInstance::new(imported.rig.take().unwrap()).unwrap();runtime.create_clip(imported.animations.remove(0)).unwrap();runtime.blend_clip("slide",1.0,1.0).unwrap();runtime.deform_mesh(&mut mesh).unwrap();let options=sculta_core::render::PreviewOptions{tier:sculta_core::render::RenderTier::Fast,..Default::default()};let before=sculta_core::render::render_view_png_with_options(&baseline,256,"iso",options).unwrap();let after=sculta_core::render::render_view_png_with_options(&mesh,256,"iso",options).unwrap();assert_ne!(before,after,"imported animation must change Phase 3 renderer pixels");std::fs::remove_file(path).unwrap();mesh=baseline.clone();}
     }
-    #[test] fn fk_skinning_and_animation_blending_change_geometry(){let mut rig=RigInstance::new(basic()).unwrap();rig.create_clip(AnimationClip{name:"move".into(),duration:1.0,keyframes:vec![BoneKeyframe{bone:"tip".into(),time:0.0,transform:BoneTransform::default()},BoneKeyframe{bone:"tip".into(),time:1.0,transform:BoneTransform{translation:[1.0,0.0,0.0],..Default::default()}}]}).unwrap();rig.blend_clip("move",1.0,0.5).unwrap();assert_eq!(rig.pose["tip"].translation[0],0.5);}
-    #[test] fn basic_two_link_ik_solves_target(){let d=RigDefinition{bones:vec![BoneDefinition{name:"root".into(),parent:None,rest:BoneTransform::default()},BoneDefinition{name:"elbow".into(),parent:Some("root".into()),rest:BoneTransform{translation:[1.0,0.0,0.0],..Default::default()}},BoneDefinition{name:"hand".into(),parent:Some("elbow".into()),rest:BoneTransform{translation:[1.0,0.0,0.0],..Default::default()}}],influences:vec![]};let mut rig=RigInstance::new(d).unwrap();rig.solve_ik("hand",[1.0,1.0,0.0]).unwrap();assert!(rig.pose["root"].rotation[2].is_finite());}
+    #[test] fn morph_weights_are_lazy_and_morph_precedes_skinning(){let mesh=sculta_core::primitives::make_box(1.0,1.0,1.0,0);let mut d=basic();d.morph_targets.push(MorphTarget{name:"raise".into(),deltas:vec![VertexDelta{vertex:0,delta:[0.0,0.0,2.0]}]});d.influences.push(VertexInfluence{vertex:0,bone:"root".into(),weight:1.0});let mut rig=RigInstance::new(d).unwrap();assert!(!rig.morph_initialized());rig.set_morph_weight("raise",0.5).unwrap();let mut changed=mesh.clone();rig.deform_mesh(&mut changed).unwrap();assert!((changed.verts[0].z-mesh.verts[0].z-1.0).abs()<1e-8);assert!(rig.morph_initialized());let options=sculta_core::render::PreviewOptions{tier:sculta_core::render::RenderTier::Fast,..Default::default()};assert_ne!(sculta_core::render::render_view_png_with_options(&mesh,256,"iso",options).unwrap(),sculta_core::render::render_view_png_with_options(&changed,256,"iso",options).unwrap());}
+    #[test] fn constraints_and_events_are_deterministic(){let mut d=basic();d.constraints.push(BoneConstraint{name:"limit".into(),bone:"tip".into(),order:0,weight:1.0,enabled:true,kind:ConstraintKind::LimitTranslation{min:[0.0;3],max:[0.5,2.0,2.0]}});let mesh=sculta_core::primitives::make_box(1.0,1.0,1.0,0);d.influences=(0..mesh.verts.len()).map(|vertex|VertexInfluence{vertex,bone:"tip".into(),weight:1.0}).collect();let mut rig=RigInstance::new(d).unwrap();rig.set_bone("tip",BoneTransform{translation:[1.0,0.0,0.0],..Default::default()}).unwrap();let mut changed=mesh.clone();rig.deform_mesh(&mut changed).unwrap();assert_ne!(mesh.verts,changed.verts);let options=sculta_core::render::PreviewOptions{tier:sculta_core::render::RenderTier::Fast,..Default::default()};assert_ne!(sculta_core::render::render_view_png_with_options(&mesh,256,"iso",options).unwrap(),sculta_core::render::render_view_png_with_options(&changed,256,"iso",options).unwrap());rig.create_clip(AnimationClip{name:"events".into(),duration:1.0,keyframes:vec![BoneKeyframe{bone:"root".into(),time:0.0,transform:BoneTransform::default()}],events:vec![AnimationEvent{time:0.5,name:"z".into(),payload:serde_json::Value::Null},AnimationEvent{time:0.5,name:"a".into(),payload:serde_json::Value::Null}],..Default::default()}).unwrap();assert_eq!(rig.events_between("events",0.0,1.0).unwrap().iter().map(|e|e.name.as_str()).collect::<Vec<_>>(),vec!["a","z"]);}
+    #[test] fn fk_skinning_and_animation_blending_change_geometry(){let mut rig=RigInstance::new(basic()).unwrap();rig.create_clip(AnimationClip{name:"move".into(),duration:1.0,keyframes:vec![BoneKeyframe{bone:"tip".into(),time:0.0,transform:BoneTransform::default()},BoneKeyframe{bone:"tip".into(),time:1.0,transform:BoneTransform{translation:[1.0,0.0,0.0],..Default::default()}}],..Default::default()}).unwrap();rig.blend_clip("move",1.0,0.5).unwrap();assert_eq!(rig.pose["tip"].translation[0],0.5);}
+    #[test] fn basic_two_link_ik_solves_target(){let d=RigDefinition{bones:vec![BoneDefinition{name:"root".into(),parent:None,rest:BoneTransform::default()},BoneDefinition{name:"elbow".into(),parent:Some("root".into()),rest:BoneTransform{translation:[1.0,0.0,0.0],..Default::default()}},BoneDefinition{name:"hand".into(),parent:Some("elbow".into()),rest:BoneTransform{translation:[1.0,0.0,0.0],..Default::default()}}],influences:vec![],..Default::default()};let mut rig=RigInstance::new(d).unwrap();rig.solve_ik("hand",[1.0,1.0,0.0]).unwrap();assert!(rig.pose["root"].rotation[2].is_finite());}
 }
