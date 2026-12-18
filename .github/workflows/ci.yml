@@ -325,6 +325,7 @@ jobs:
           for key,label in [('skinning_50_iterations_us','Skinning: 50 × 10k vertices'),('blending_500_iterations_us','Blending: 500 × 64 tracks')]:
               m=result[key]
               print(f"| {label} | {m['median']} | {m['mad']} | {', '.join(map(str,m['samples']))} |")
+          print('::notice title=SS_RIGGING_BENCH::'+json.dumps(result,separators=(',',':')))
           PY
       - name: Upload rigging benchmark results
         if: always()
