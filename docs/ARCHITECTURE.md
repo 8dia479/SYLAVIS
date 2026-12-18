@@ -219,9 +219,12 @@ clip blending (500 blends/64 tracks) elapsed microseconds over nine rounds, repo
 absolute deviation (MAD). The result is emitted as both a job-summary table and `ss-rigging-benchmark`
 JSON artifact. Run 50245156268 completed the benchmark and uploaded its artifact; the sandbox's network
 allowlist blocks the signed `*.blob.core.windows.net` download endpoint used by `gh run download`, so
-its numeric payload has not yet been retrieved and no numeric performance claim is made. Retry artifact
-download in an environment with GitHub Actions artifact storage access before recording results. Values
-are runner observations, not portable performance guarantees. Integration tests
+its numeric payload has not yet been retrieved and no numeric performance claim was withheld pending a runner-observable result. The benchmark workflow now emits a
+compact JSON `::notice` annotation, read from the Check Runs API (run `50249793508`, pinned to two CPUs).
+Across nine rounds: 10,000-vertex/64-bone skinning over 50 deform calls had median 78,297 µs and MAD
+518 µs (samples 75,265, 77,071, 77,779, 78,181, 78,297, 78,379, 78,407, 78,951, 80,520 µs). Five
+hundred 64-track blends had median 5,310 µs and MAD 138 µs (samples 4,827, 4,853, 4,904, 5,303,
+5,310, 5,329, 5,405, 5,448, 5,542 µs). These are CI-runner observations, not portable guarantees. Integration tests
 must prove lazy initialization, animation-driven skinned geometry changes Phase 3 preview pixels, and
 rigging coexists with active Phase 2 physics state.
 
@@ -230,8 +233,11 @@ rigging coexists with active Phase 2 physics state.
 Library candidate review: `gltf-rs/gltf` is a Rust glTF 2.0 loader and declares Apache-2.0; GitHub's
 repository metadata reported a recent commit on 2026-05-11 at review time. Apache-2.0 is GPL-3.0
 compatible. The library covers standards-compliant parsing/accessor and extension decoding, while a
-SYLAVIS-owned writer can keep export scope explicit. Final selection, dependency audit, and mapped
-round-trip tests are pending; no completed import/export support is claimed yet. Required conversion
+SYLAVIS-owned writer can keep export scope explicit. We pin `image` to 0.25.5 because gltf's semver
+range selected image 0.25.10 and its newer dependency graph had not demonstrated compatibility with
+workspace MSRV 1.82. Full CI run `50249793508` passed both stable and Rust 1.82 builds and the GPL
+license audit with the pin. Mapped round-trip tests and complete import/export remain pending; no
+completed import/export support is claimed yet. Required conversion
 warnings must identify unsupported Blender/glTF content such as IK constraints, drivers, modifiers, and
 node-based shaders. Keep `blender` optional and outside the core library; use Blender's glTF exporter as
 the conversion path, as sketched in `examples/blender_to_gltf.py`.
