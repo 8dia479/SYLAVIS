@@ -1039,6 +1039,34 @@ mod tests {
     }
 
     #[test]
+    fn lazy_rig_animation_skinning_changes_phase3_render_pixels_and_coexists_with_physics() {
+        use std::collections::{BTreeMap, BTreeSet};
+        let mut api = SceneApi::default();
+        assert!(!api.rigging_initialized(), "unused rigging must stay uninitialized");
+        assert!(api.physics_add_box("part:character", [0.0, 2.0, 0.0], [0.5; 3], true));
+        api.upsert(ss_scene_api::ObjectRecord { id: "part:character".into(), name: "Character".into(), group: Some("actors".into()), tags: BTreeSet::new(), object_type: "MESH".into(), properties: BTreeMap::new(), locked: false });
+        let mut mesh = sculta_core::primitives::make_box(1.0, 1.0, 1.0, 0);
+        let influences = (0..mesh.verts.len()).map(|vertex| ss_rigging::VertexInfluence { vertex, bone: "root".into(), weight: 1.0 }).collect();
+        let definition = ss_rigging::RigDefinition { bones: vec![ss_rigging::BoneDefinition { name: "root".into(), parent: None, rest: ss_rigging::BoneTransform::default() }], influences };
+        let batch = |operation_id: &str, action| ss_scene_api::BatchRequest { operation_id: operation_id.into(), idempotency_key: None, retry_of: None, expected_scene_revision: None, dry_run: false, select: ss_scene_api::Selector { ids: vec!["part:character".into()], ..Default::default() }, action };
+        let created = api.apply(batch("create-rig", ss_scene_api::BatchAction::CreateRig { definition }));
+        assert_eq!((created.succeeded, created.failed), (1, 0));
+        assert!(api.rigging_initialized());
+        let clip = ss_rigging::AnimationClip { name: "step".into(), duration: 1.0, keyframes: vec![ss_rigging::BoneKeyframe { bone: "root".into(), time: 0.0, transform: ss_rigging::BoneTransform::default() }, ss_rigging::BoneKeyframe { bone: "root".into(), time: 1.0, transform: ss_rigging::BoneTransform { scale: [1.7, 1.0, 1.0], ..Default::default() } }] };
+        assert_eq!(api.apply(batch("create-animation", ss_scene_api::BatchAction::CreateAnimation { clip })).succeeded, 1);
+        assert_eq!(api.apply(batch("blend-animation", ss_scene_api::BatchAction::BlendAnimation { name: "step".into(), time: 1.0, weight: 1.0 })).succeeded, 1);
+        let baseline = mesh.clone();
+        api.apply_rigging_to_mesh("part:character", &mut mesh).unwrap();
+        assert_ne!(mesh.verts, baseline.verts);
+        let options = sculta_core::render::PreviewOptions { tier: sculta_core::render::RenderTier::Fast, ..Default::default() };
+        let pose_pixels = sculta_core::render::render_view_png_with_options(&mesh, 256, "iso", options).unwrap();
+        let base_pixels = sculta_core::render::render_view_png_with_options(&baseline, 256, "iso", options).unwrap();
+        assert_ne!(pose_pixels, base_pixels, "animation skinned pose must change renderer pixels");
+        assert!(api.physics_initialized());
+        assert!(api.physics_step(1, true), "rigging must not disable or replace the physics world");
+    }
+
+    #[test]
     fn physics_body_transform_is_visible_in_cpu_fast_preview() {
         let mut api = SceneApi::default();
         assert!(api.physics_add_box("part:cube", [0.0, 4.0, 0.0], [0.5; 3], true));

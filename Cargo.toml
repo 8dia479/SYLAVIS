@@ -13,6 +13,7 @@ members = [
     "crates/ss-physics",
     "crates/ss-material",
     "crates/ss-environment",
+    "crates/ss-rigging",
 ]
 default-members = [
     "crates/sculta-core",

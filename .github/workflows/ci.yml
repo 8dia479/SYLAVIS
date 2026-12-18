@@ -291,6 +291,25 @@ jobs:
           path: /tmp/ss-mcp-live-benchmark.json
           if-no-files-found: warn
 
+  ss-rigging-benchmark:
+    name: SS Rigging skinning and blending 2-vCPU benchmark
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache Rust artifacts
+        uses: Swatinem/rust-cache@v2
+      - name: Measure CPU skinning and clip blending on exactly two CPUs
+        shell: bash
+        run: |
+          cpu_affinity=$(python3 -c 'import os; print(",".join(map(str, sorted(os.sched_getaffinity(0))[:2])))')
+          echo "Rigging benchmark pinned to CPUs ${cpu_affinity}; host nproc=$(nproc)"
+          set -o pipefail
+          taskset -c "${cpu_affinity}" cargo test --release --locked -p ss-rigging benchmark_skinning_blending -- --ignored --nocapture 2>&1 | tee /tmp/rigging-bench.log
+          grep 'SS Rigging 2-vCPU benchmark' /tmp/rigging-bench.log | tee -a "$GITHUB_STEP_SUMMARY"
+
   ss-render-benchmark:
     name: SS CPU render reference and 2-vCPU benchmark
     runs-on: ubuntu-latest

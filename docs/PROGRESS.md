@@ -2,9 +2,16 @@
 
 # SYLAVIS progress
 
-## Phase 5A — SS Environment (approved scope)
+## Phase 5B-1 — SS Rigging + Animation (approved scope)
 
-- Phase 5A is approved; Phase 5B+ remains explicitly not approved.
+- Phase 5B-1 is approved; Phase 5B-2+ remains explicitly not approved.
+- Sculta Scene review: `Scene` owns immutable `Arc<PolyMesh>` prototypes and transform-only instances rather than ECS entities. Chosen dedicated lazy `ss-rigging` graph/state module integrated by stable SceneApi object IDs; direct CPU algorithms avoid GPL risk and dependencies. Rationale in `docs/ARCHITECTURE.md`.
+- Skeleton/Bone, sparse skin influences, parent FK, two-link planar IK, clips/keyframes and weighted blending are being implemented through `CREATE_RIG`, `SET_BONE`, `CREATE_ANIMATION`, `BLEND_ANIMATION` batch actions, with failed-only retry and undo snapshots.
+- Focused lazy/render/physics coexistence tests and a two-CPU 10k-vertex/64-bone skinning + 500-blend CI benchmark are in progress. Do not push while this benchmark is running.
+
+## Phase 5A — SS Environment (closed)
+
+- Phase 5A passed the final full CI closure run [50186686763](https://github.com/8dia479/SYLAVIS/actions/runs/50186686763); Phase 5B-1 approval supersedes the previous “not approved” boundary.
 - Selected a lazy Environment module, per-object weather metadata through batch `SET_WEATHER`, compact shared-prototype vegetation instances, and one deterministic scene wind field. Decision rationale: `docs/ARCHITECTURE.md`.
 - CI run `50181189396` included compiler context and isolated E0308: the weather error branch cloned a `String` where the shared `failure` helper expects `&str`; passed the borrowed error directly. Cargo.lock is current (generated in `8786aaa`). The diagnostic helper remains in CI to make future compiler errors actionable. Run `50182362667` compiled successfully but exposed two test-fixture mistakes: retry must select only the prior failed ID, and the invalid-weather fixture accidentally requested rain via its helper. Corrected both. The 50183516228 run passed stable and Rust 1.82 workspace tests/Clippy, the 993/7 MCP retry benchmark, physics/render benchmarks, upstream, npm, STEP and license jobs. Added direct fog-scatter/lightning-emission tests, distinct hurricane parsing, and physics-coupling gating. Final Phase 5A regression run [50185610042](https://github.com/8dia479/SYLAVIS/actions/runs/50185610042) passed the complete stable and Rust 1.82 builds/tests/Clippy, MCP 993/7 retry benchmark, CPU render benchmark/reference, physics tests/benchmark, GPL-compatible Cargo/npm audits, upstream Sculta, STEP/OCCT, npm and path guard. The prior `50184544185` failure was only a unit fixture that lacked a Material; test fixture now inserts explicit materials. A documentation-only final closure checkpoint runs next.
 

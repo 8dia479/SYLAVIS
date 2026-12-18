@@ -193,7 +193,38 @@ blends toward a scatter color, and odd storm lightning epochs add transient emis
 available as deterministic data to scene/renderer adapters. Tests cover weather batch retries/laziness and
 materialized-weather pixels in the Phase 3 renderer. Existing clear-weather legacy pixels remain unchanged.
 
+## Phase 5B-1 — SS Rigging foundation and Animation core (approved)
+
+### Scene, module, and implementation choices
+
+Sculta `Scene` owns immutable `Arc<PolyMesh>` prototypes, named parts, and transform-only
+`SceneInstance`s; it is not a general-purpose ECS. Choose a dedicated, lazily allocated `ss-rigging`
+data module owned by SceneApi rather than changing Scene internals or introducing an ECS runtime. Rig
+instances are keyed by stable Scene API object IDs, and batch actions share Phase 1 selector, failure,
+idempotency, retry, and undo behavior. This keeps heavyweight character state absent for non-character
+projects while using the existing metadata/adapter seam. FK hierarchy is a validated parent graph;
+rigs store local bone transforms and sparse per-vertex influences. Meshes remain immutable in Scene and
+are cloned/deformed only at the explicit renderer adapter boundary.
+
+Implement a small CPU v1 directly instead of adding an animation framework: Sculta has no engine-level
+animation runtime or entity lifecycle to integrate with, and keeping code local preserves determinism,
+small builds, and GPL compatibility. No external dependencies are needed. Bone rotations use XYZ Euler
+radians for this baseline; clips contain per-bone transform keyframes, sampled linearly and blended with
+an explicit weight. FK composes local transforms parent-to-child; initial IK is a two-link planar solver.
+Linear blend skinning applies validated nonnegative weights (sum ≤ 1) to vertex positions. Constraints,
+retargeting and quaternion interpolation remain out of scope.
+
+A dedicated CI benchmark pins to two allowed CPUs and reports skinning (10,000 vertices/64 bones) and
+clip blending (500 blends/64 tracks) elapsed microseconds. Values are runner observations, not portable
+performance guarantees. Do not claim performance before the benchmark job completes. Integration tests
+must prove lazy initialization, animation-driven skinned geometry changes Phase 3 preview pixels, and
+rigging coexists with active Phase 2 physics state.
+
+## Phase 5B-2 backlog (not approved; planning only)
+
+Retargeting, Shape Keys, Facial, Constraint systems, Procedural animation, Root Motion, and Animation
+Events. None of these are implemented in Phase 5B-1.
+
 ## Not approved
 
-Phase 5B and later—including advanced environments, animation/rigging and additional renderer/physics/material
-features—remain unapproved.
+Phase 5B-2 and later remain unapproved.

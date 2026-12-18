@@ -126,6 +126,10 @@ pub enum BatchAction {
         #[serde(default)]
         wind_speed: Option<f32>,
     },
+    CreateRig { definition: ss_rigging::RigDefinition },
+    SetBone { bone: String, transform: ss_rigging::BoneTransform, #[serde(default)] ik_target: Option<[f64; 3]> },
+    CreateAnimation { clip: ss_rigging::AnimationClip },
+    BlendAnimation { name: String, time: f64, weight: f64 },
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BatchRequest {
@@ -178,6 +182,8 @@ pub struct SceneApi {
     material_library: ss_material::MaterialLibrary,
     material_project_id: String,
     environment: Option<ss_environment::Environment>,
+    rigging: Option<ss_rigging::RiggingModule>,
+    rigging_undo: Vec<Option<ss_rigging::RiggingModule>>,
 }
 impl SceneApi {
     pub fn revision(&self) -> u64 {
@@ -237,6 +243,11 @@ impl SceneApi {
             return false;
         };
         world.borrow_mut().restore(checkpoint)
+    }
+    pub fn rigging_initialized(&self) -> bool { self.rigging.is_some() }
+    pub fn rig_count(&self) -> usize { self.rigging.as_ref().map_or(0, |module| module.rigs.len()) }
+    pub fn apply_rigging_to_mesh(&self, object_id: &str, mesh: &mut sculta_core::mesh::PolyMesh) -> Result<(), String> {
+        self.rigging.as_ref().ok_or("rigging module is not initialized")?.apply_pose(object_id, mesh)
     }
     pub fn physics_stats(&self) -> Option<PhysicsStats> {
         self.physics.as_ref().map(|world| world.borrow().stats())
@@ -537,6 +548,7 @@ impl SceneApi {
             .physics
             .as_ref()
             .map(|world| world.borrow().checkpoint());
+        let rigging_before = self.rigging.clone();
         let missing_ids = req
             .select
             .ids
@@ -738,12 +750,52 @@ impl SceneApi {
                         failures.push(failure(id, "INVALID_WEATHER", false, "WEATHER_REQUIRED"))
                     }
                 },
+                BatchAction::CreateRig { definition } => {
+                    let mut candidate = self.rigging.clone().unwrap_or_default();
+                    match candidate.create_rig(id, definition.clone()) {
+                        Ok(()) => {
+                            self.rigging = Some(candidate);
+                            o.properties.insert("rig.enabled".into(), Value::Bool(true));
+                            o.properties.insert("rig.bone_count".into(), serde_json::json!(definition.bones.len()));
+                            successes += 1;
+                        }
+                        Err(error) => failures.push(failure(id, "INVALID_RIG", false, &error)),
+                    }
+                }
+                BatchAction::SetBone { bone, transform, ik_target } => {
+                    let result = self.rigging.as_mut().and_then(|module| module.rigs.get_mut(id))
+                        .ok_or_else(|| "object has no rig".to_owned())
+                        .and_then(|rig| { rig.set_bone(bone, transform.clone())?; if let Some(target) = ik_target { rig.solve_ik(bone, *target)?; } Ok(()) });
+                    match result {
+                        Ok(()) => { o.properties.insert("rig.last_bone".into(), Value::String(bone.clone())); successes += 1; }
+                        Err(error) => failures.push(failure(id, "INVALID_BONE_POSE", false, &error)),
+                    }
+                }
+                BatchAction::CreateAnimation { clip } => {
+                    let result = self.rigging.as_mut().and_then(|module| module.rigs.get_mut(id))
+                        .ok_or_else(|| "object has no rig".to_owned())
+                        .and_then(|rig| rig.create_clip(clip.clone()));
+                    match result {
+                        Ok(()) => { o.properties.insert("animation.last_created".into(), Value::String(clip.name.clone())); successes += 1; }
+                        Err(error) => failures.push(failure(id, "INVALID_ANIMATION", false, &error)),
+                    }
+                }
+                BatchAction::BlendAnimation { name, time, weight } => {
+                    let result = self.rigging.as_mut().and_then(|module| module.rigs.get_mut(id))
+                        .ok_or_else(|| "object has no rig".to_owned())
+                        .and_then(|rig| rig.blend_clip(name, *time, *weight));
+                    match result {
+                        Ok(()) => { o.properties.insert("animation.last_blended".into(), Value::String(name.clone())); successes += 1; }
+                        Err(error) => failures.push(failure(id, "INVALID_ANIMATION_BLEND", false, &error)),
+                    }
+                }
                 _ => failures.push(failure(id, "INVALID_ACTION", false, "FIX_ACTION")),
             }
         }
         if successes > 0 {
             self.undo.push(before);
             self.physics_undo.push(physics_before);
+            self.rigging_undo.push(rigging_before);
             self.revision += 1;
         }
         let cursor = (!failures.is_empty()).then(|| key.clone());
@@ -791,6 +843,9 @@ impl SceneApi {
                 self.stale_ids.remove(id);
             }
             self.objects = snapshot;
+            if let Some(previous_rigging) = self.rigging_undo.pop() {
+                self.rigging = previous_rigging;
+            }
             if let Some(previous) = self.physics_undo.pop() {
                 if let Some(checkpoint) = previous {
                     if let Some(world) = &self.physics {

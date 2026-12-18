@@ -2,7 +2,7 @@
 
 # SYLAVIS roadmap
 
-Authorized scope: Phase 0–5A. Phase 5B+ is not approved and must not be started.
+Authorized scope: Phase 0–5B-1. Phase 5B-2+ is not approved and must not be implemented.
 
 ## Phase 0 — Sculta investigation and repository foundation
 
@@ -64,6 +64,25 @@ Phase 1 passed Actions run [49800294119](https://github.com/8dia479/SYLAVIS/acti
 - [x] Integrate tests for lazy initialization and Phase 3/4 material pixels under weather.
 - [x] Pass complete Phase 1–4 regression, GPL-compatible dependency audit and Phase 5A CI on final commit (full matrix passed in run [50185610042](https://github.com/8dia479/SYLAVIS/actions/runs/50185610042); final docs-only closure checkpoint follows).
 
-## Future phases (not approved)
+## Phase 5B-1 — SS Rigging foundation + SS Animation core (approved)
 
-Phase 5B and later remain unapproved. Stop after Phase 5A closure and report.
+- [x] Inspect Sculta Scene's immutable mesh prototypes and transform-only instances before selecting a module boundary.
+- [x] Compare ECS, Scene extension, dedicated rig graph, and direct implementation vs. libraries; document a dedicated optional data module and local CPU algorithms.
+- [x] Add lazy Skeleton/Bone and sparse Skinning state with validated FK and basic two-link IK.
+- [x] Add Animation Clips, keyframes and weighted blending.
+- [x] Expose `CREATE_RIG`, `SET_BONE`, `CREATE_ANIMATION`, and `BLEND_ANIMATION` through selection batches and failed-target retries.
+- [x] Test lazy initialization, animation pose changes in Phase 3 renderer pixels, and coexistence with Phase 2 physics.
+- [x] Add pinned two-core CI benchmarks for skinning and blending (record actual values after CI completes).
+- [ ] Pass full Phase 1–5A regressions, license audit, 2-core benchmark and final CI on the closing commit.
+
+## Phase 5B-2 backlog (not approved; planning only)
+
+- Retargeting
+- Shape Keys
+- Facial systems
+- Constraint systems
+- Procedural animation
+- Root Motion
+- Animation Events
+
+Do not implement these. Stop after Phase 5B-1 closure and report.
