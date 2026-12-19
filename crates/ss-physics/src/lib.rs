@@ -403,16 +403,16 @@ mod tests {
                 restitution: 0.0,
             };
             assert!(w.add_box("floor", [2.0, -0.12, 0.0], [7.0, 0.12, 1.0], false));
-            assert!(w.add_box_material("rail", [-0.2, 1.25, 0.0], [1.8, 0.08, 0.42], false, mat));
+            assert!(w.add_box_material("rail", [-0.2, 0.70, 0.0], [1.8, 0.08, 0.42], false, mat));
             assert!(w.set_rotation("rail", [0.0, 0.0, -0.18]));
             for z in [-0.48, 0.48] {
                 let id = if z < 0.0 { "guide-left" } else { "guide-right" };
-                assert!(w.add_box_material(id, [-0.2, 1.34, z], [1.8, 0.18, 0.06], false, mat));
+                assert!(w.add_box_material(id, [-0.2, 0.79, z], [1.8, 0.18, 0.06], false, mat));
                 assert!(w.set_rotation(id, [0.0, 0.0, -0.18]));
             }
             assert!(w.add_sphere(
                 "ball",
-                [-1.35, 1.12, 0.0],
+                [-1.35, 1.20, 0.0],
                 0.22,
                 true,
                 ColliderMaterial {
@@ -423,8 +423,8 @@ mod tests {
             for i in 0..30 {
                 assert!(w.add_box_material(
                     format!("domino-{i:02}"),
-                    [1.55 + i as f32 * 0.17, 0.34, 0.0],
-                    [0.035, 0.32, 0.23],
+                    [1.55 + i as f32 * 0.17, 0.41, 0.0],
+                    [0.035, 0.40, 0.23],
                     true,
                     mat
                 ));
