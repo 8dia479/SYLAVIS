@@ -63,7 +63,7 @@ fn phase_d_rail_dominoes_are_composed_with_selector_batches() {
                 "floor",
                 BatchAction::CreatePhysicsBodies {
                     shape: ColliderShape::Box {
-                        half_extents: [7.0, 0.12, 1.0]
+                        half_extents: [7.0, 0.12, 10.0]
                     },
                     position: [2.0, -0.12, 0.0],
                     position_step: [0.0; 3],

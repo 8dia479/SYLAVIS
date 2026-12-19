@@ -402,7 +402,7 @@ mod tests {
                 friction: 0.9,
                 restitution: 0.0,
             };
-            assert!(w.add_box("floor", [2.0, -0.12, 0.0], [7.0, 0.12, 1.0], false));
+            assert!(w.add_box("floor", [2.0, -0.12, 0.0], [7.0, 0.12, 10.0], false));
             assert!(w.add_box_material("rail", [-0.2, 0.70, 0.0], [1.8, 0.08, 0.42], false, mat));
             assert!(w.set_rotation("rail", [0.0, 0.0, -0.18]));
             for z in [-0.48, 0.48] {
