@@ -8,7 +8,14 @@ pub struct BodyState {
     pub name: String,
     pub position: [f32; 3],
     pub velocity: [f32; 3],
+    pub rotation: [f32; 3],
 }
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "shape", rename_all = "snake_case")]
+pub enum ColliderShape { Box { half_extents: [f32; 3] }, Sphere { radius: f32 } }
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+pub struct ColliderMaterial { pub friction: f32, pub restitution: f32 }
+impl Default for ColliderMaterial { fn default()->Self{Self{friction:0.7,restitution:0.0}} }
 #[derive(Clone, Debug, Default, serde::Serialize)]
 pub struct PhysicsStats {
     pub steps: u64,
@@ -21,6 +28,8 @@ pub struct Checkpoint {
     gravity: [f32; 3],
     tick: u64,
 }
+
+fn valid_material(m:ColliderMaterial)->bool{m.friction.is_finite()&&m.friction>=0.0&&m.restitution.is_finite()&&(0.0..=1.0).contains(&m.restitution)}
 
 /// Not constructed until an explicit physics operation is requested.
 pub struct PhysicsWorld {
@@ -88,15 +97,28 @@ impl PhysicsWorld {
             .translation(vector![position[0], position[1], position[2]])
             .build();
         let handle = self.bodies.insert(body);
-        let collider =
-            ColliderBuilder::cuboid(half_extents[0], half_extents[1], half_extents[2]).build();
-        let collider_handle = self
-            .colliders
-            .insert_with_parent(collider, handle, &mut self.bodies);
-        self.collider_handles.insert(name.clone(), collider_handle);
-        self.handles.insert(name, handle);
+        self.add_collider(handle, ColliderShape::Box { half_extents }, ColliderMaterial::default(), &name)
+    }
+    pub fn add_sphere(&mut self,name:impl Into<String>,position:[f32;3],radius:f32,dynamic:bool,material:ColliderMaterial)->bool {
+        let name=name.into();
+        if self.handles.contains_key(&name)||!radius.is_finite()||radius<=0.0||position.iter().any(|v|!v.is_finite())||!valid_material(material){return false;}
+        let builder=if dynamic{RigidBodyBuilder::dynamic()}else{RigidBodyBuilder::fixed()};
+        let handle=self.bodies.insert(builder.translation(vector![position[0],position[1],position[2]]).build());
+        self.add_collider(handle,ColliderShape::Sphere{radius},material,&name)
+    }
+    pub fn add_box_material(&mut self,name:impl Into<String>,position:[f32;3],half_extents:[f32;3],dynamic:bool,material:ColliderMaterial)->bool {
+        let name=name.into();if self.handles.contains_key(&name)||half_extents.iter().any(|v|!v.is_finite()||*v<=0.0)||position.iter().any(|v|!v.is_finite())||!valid_material(material){return false;}
+        let builder=if dynamic{RigidBodyBuilder::dynamic()}else{RigidBodyBuilder::fixed()};let handle=self.bodies.insert(builder.translation(vector![position[0],position[1],position[2]]).build());self.add_collider(handle,ColliderShape::Box{half_extents},material,&name)
+    }
+    fn add_collider(&mut self,handle:RigidBodyHandle,shape:ColliderShape,material:ColliderMaterial,name:&str)->bool {
+        let collider=match shape{ColliderShape::Box{half_extents}=>ColliderBuilder::cuboid(half_extents[0],half_extents[1],half_extents[2]),ColliderShape::Sphere{radius}=>ColliderBuilder::ball(radius)}.friction(material.friction).restitution(material.restitution).build();
+        let collider_handle = self.colliders.insert_with_parent(collider, handle, &mut self.bodies);
+        self.collider_handles.insert(name.to_owned(), collider_handle);
+        self.handles.insert(name.to_owned(), handle);
         true
     }
+    pub fn set_rotation(&mut self,name:&str,euler:[f32;3])->bool{if euler.iter().any(|v|!v.is_finite()){return false;}let Some(handle)=self.handles.get(name)else{return false;};let Some(body)=self.bodies.get_mut(*handle)else{return false;};body.set_rotation(rapier3d::na::UnitQuaternion::from_euler_angles(euler[0],euler[1],euler[2]),true);true}
+    pub fn set_material(&mut self,name:&str,material:ColliderMaterial)->bool{if !valid_material(material){return false;}let Some(handle)=self.collider_handles.get(name)else{return false;};let Some(collider)=self.colliders.get_mut(*handle)else{return false;};collider.set_friction(material.friction);collider.set_restitution(material.restitution);true}
     /// True only for a body already owned by this physics world; animation never creates one implicitly.
     pub fn contains_body(&self, name: &str) -> bool {
         self.handles.contains_key(name)
@@ -182,10 +204,12 @@ impl PhysicsWorld {
                 self.bodies.get(*handle).map(|body| {
                     let p = body.translation();
                     let v = body.linvel();
+                    let (rx,ry,rz)=body.rotation().euler_angles();
                     BodyState {
                         name: name.clone(),
                         position: [p.x, p.y, p.z],
                         velocity: [v.x, v.y, v.z],
+                        rotation: [rx,ry,rz],
                     }
                 })
             })
@@ -222,6 +246,7 @@ impl PhysicsWorld {
                 vector![state.velocity[0], state.velocity[1], state.velocity[2]],
                 true,
             );
+            body.set_rotation(rapier3d::na::UnitQuaternion::from_euler_angles(state.rotation[0],state.rotation[1],state.rotation[2]),true);
         }
         self.gravity = vector![
             checkpoint.gravity[0],
@@ -247,6 +272,20 @@ impl PhysicsWorld {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn phase_d_domino_run_is_repeatable_and_topples_the_whole_row() {
+        fn simulate()->Vec<BodyState>{
+            let mut w=PhysicsWorld::new();w.set_gravity([0.0,-9.81,0.0]);let mat=ColliderMaterial{friction:0.9,restitution:0.0};
+            assert!(w.add_box("floor",[2.0,-0.12,0.0],[7.0,0.12,1.0],false));
+            assert!(w.add_box_material("rail",[-0.2,1.25,0.0],[1.8,0.08,0.42],false,mat));assert!(w.set_rotation("rail",[0.0,0.0,-0.18]));
+            for z in [-0.48,0.48]{let id=if z<0.0{"guide-left"}else{"guide-right"};assert!(w.add_box_material(id,[-0.2,1.34,z],[1.8,0.18,0.06],false,mat));assert!(w.set_rotation(id,[0.0,0.0,-0.18]));}
+            assert!(w.add_sphere("ball",[-1.35,1.12,0.0],0.22,true,ColliderMaterial{friction:0.35,restitution:0.03}));
+            for i in 0..30{assert!(w.add_box_material(format!("domino-{i:02}"),[1.55+i as f32*0.17,0.34,0.0],[0.035,0.32,0.23],true,mat));}
+            w.step(900,true);w.states()
+        }
+        let first=simulate();let second=simulate();assert_eq!(first.len(),second.len());for (a,b) in first.iter().zip(&second){assert_eq!(a.name,b.name);for i in 0..3{assert!((a.position[i]-b.position[i]).abs()<1e-5);assert!((a.rotation[i]-b.rotation[i]).abs()<1e-5);}}
+        let fallen=first.iter().filter(|s|s.name.starts_with("domino-")&&s.rotation[2].abs()>0.65).count();assert_eq!(fallen,30,"all dominos must topple; positions/rotation: {:?}",first.iter().filter(|s|s.name.starts_with("domino-")).collect::<Vec<_>>());
+    }
     #[test]
     fn explicit_world_is_required_and_drop_falls_and_checkpoints_restore() {
         let mut world = PhysicsWorld::new();

@@ -14,3 +14,5 @@ not replace any copyright notice in the upstream source.
 SYLAVIS changes are modifications to that upstream codebase and are distributed under
 GPL-3.0-or-later. Modified upstream files must be marked as changed in accordance with GPLv3.
 See LICENSE and docs/licensing/ for licensing details and dependency notices.
+
+The Phase D Rigged Figure sample is © Cesium (2017), licensed CC-BY-4.0. Attribution and asset provenance: `docs/licensing/phase-d-rigged-figure.md`; source: https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/RiggedFigure.

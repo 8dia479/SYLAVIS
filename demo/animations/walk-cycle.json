@@ -1,0 +1,21 @@
+{
+  "name": "phase_d_walk_cycle",
+  "duration": 1.0,
+  "root_bone": "torso_joint_1",
+  "keyframes": [
+    {"bone":"torso_joint_1","time":0.0,"transform":{"translation":[0.0,0.0,0.0],"rotation":[0.0,0.0,0.0],"scale":[1.0,1.0,1.0]}},
+    {"bone":"torso_joint_1","time":1.0,"transform":{"translation":[0.65,0.0,0.0],"rotation":[0.0,0.0,0.0],"scale":[1.0,1.0,1.0]}},
+    {"bone":"leg_joint_R_1","time":0.0,"transform":{"translation":[0.0,0.0,0.0],"rotation":[0.0,0.0,0.48],"scale":[1.0,1.0,1.0]}},
+    {"bone":"leg_joint_R_1","time":0.5,"transform":{"translation":[0.0,0.0,0.0],"rotation":[0.0,0.0,-0.48],"scale":[1.0,1.0,1.0]}},
+    {"bone":"leg_joint_R_1","time":1.0,"transform":{"translation":[0.0,0.0,0.0],"rotation":[0.0,0.0,0.48],"scale":[1.0,1.0,1.0]}},
+    {"bone":"leg_joint_L_1","time":0.0,"transform":{"translation":[0.0,0.0,0.0],"rotation":[0.0,0.0,-0.48],"scale":[1.0,1.0,1.0]}},
+    {"bone":"leg_joint_L_1","time":0.5,"transform":{"translation":[0.0,0.0,0.0],"rotation":[0.0,0.0,0.48],"scale":[1.0,1.0,1.0]}},
+    {"bone":"leg_joint_L_1","time":1.0,"transform":{"translation":[0.0,0.0,0.0],"rotation":[0.0,0.0,-0.48],"scale":[1.0,1.0,1.0]}},
+    {"bone":"arm_joint_R_1","time":0.0,"transform":{"translation":[0.0,0.0,0.0],"rotation":[0.0,0.0,-0.28],"scale":[1.0,1.0,1.0]}},
+    {"bone":"arm_joint_R_1","time":0.5,"transform":{"translation":[0.0,0.0,0.0],"rotation":[0.0,0.0,0.28],"scale":[1.0,1.0,1.0]}},
+    {"bone":"arm_joint_R_1","time":1.0,"transform":{"translation":[0.0,0.0,0.0],"rotation":[0.0,0.0,-0.28],"scale":[1.0,1.0,1.0]}},
+    {"bone":"arm_joint_L_1","time":0.0,"transform":{"translation":[0.0,0.0,0.0],"rotation":[0.0,0.0,0.28],"scale":[1.0,1.0,1.0]}},
+    {"bone":"arm_joint_L_1","time":0.5,"transform":{"translation":[0.0,0.0,0.0],"rotation":[0.0,0.0,-0.28],"scale":[1.0,1.0,1.0]}},
+    {"bone":"arm_joint_L_1","time":1.0,"transform":{"translation":[0.0,0.0,0.0],"rotation":[0.0,0.0,0.28],"scale":[1.0,1.0,1.0]}}
+  ]
+}
