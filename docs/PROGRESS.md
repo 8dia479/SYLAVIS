@@ -2,6 +2,14 @@
 
 # SYLAVIS progress
 
+## Phase D — Integrated demos (approved; underway)
+
+- Authorized scope is the integrated demo milestone only; Phase 6 and later remain unapproved.
+- Demo 1 will test an inclined ball rail and 30-domino cascade with only narrowly required sphere, collider material, and stable box-body support; no broad Friction/6A feature set.
+- Demo 2 will use Khronos RiggedFigure (CC-BY-4.0) and a newly authored reusable FK walk clip, not its bundled animation.
+- Both demos target selector-batch/MCP composition, Fast CPU renders, reproducible simulation, compact committed previews, and CI-measured call/byte/render data. CI validation and deliverables pending.
+
+
 ## Phase 5B-2a — Shape Keys, Constraints, Root Motion, Events (approved; complete in CI run 50344546224)
 
 ## Phase 5B-2a+ — Sample compatibility, PBR texture mapping, and benchmark normalization (approved; complete)
