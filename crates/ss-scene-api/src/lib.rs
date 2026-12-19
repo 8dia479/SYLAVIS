@@ -172,12 +172,33 @@ pub enum BatchAction {
         to_time: f64,
         weight: f64,
     },
-    CreateRetargetMap { name:String, source_object:String, #[serde(default)] mapping:BTreeMap<String,String>, #[serde(default)] scale_ratio:Option<f64> },
-    ApplyRetargetedAnimation { map:String, source_clip:String, target_clip:String },
-    CreateExpressionSet { name:String, weights:BTreeMap<String,f64> },
-    SetExpression { name:String, weight:f64 },
-    CreateProceduralRig { config:ss_rigging::ProceduralRig },
-    EvaluateProceduralRig { time:f64 },
+    CreateRetargetMap {
+        name: String,
+        source_object: String,
+        #[serde(default)]
+        mapping: BTreeMap<String, String>,
+        #[serde(default)]
+        scale_ratio: Option<f64>,
+    },
+    ApplyRetargetedAnimation {
+        map: String,
+        source_clip: String,
+        target_clip: String,
+    },
+    CreateExpressionSet {
+        name: String,
+        weights: BTreeMap<String, f64>,
+    },
+    SetExpression {
+        name: String,
+        weight: f64,
+    },
+    CreateProceduralRig {
+        config: ss_rigging::ProceduralRig,
+    },
+    EvaluateProceduralRig {
+        time: f64,
+    },
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BatchRequest {
@@ -1076,12 +1097,123 @@ impl SceneApi {
                         }
                     }
                 }
-                BatchAction::CreateRetargetMap{name,source_object,mapping,scale_ratio}=>{let result=self.rigging.as_mut().ok_or_else(||"rigging is not initialized".to_owned()).and_then(|m|m.create_retarget_map(source_object,id,name,mapping.clone(),*scale_ratio));match result{Ok(report)=>{o.properties.insert(format!("retarget.map.{name}"),serde_json::json!(report));successes+=1},Err(e)=>failures.push(failure(id,"RETARGET_MAP_FAILED",false,&e))}}
-                BatchAction::ApplyRetargetedAnimation{map,source_clip,target_clip}=>{let result=self.rigging.as_mut().ok_or_else(||"rigging is not initialized".to_owned()).and_then(|m|m.apply_retargeted_clip(id,map,source_clip,target_clip));match result{Ok(report)=>{o.properties.insert("retarget.last_report".into(),serde_json::json!(report));o.properties.insert("animation.last_retargeted".into(),Value::String(target_clip.clone()));successes+=1},Err(e)=>failures.push(failure(id,"RETARGET_APPLY_FAILED",false,&e))}}
-                BatchAction::CreateExpressionSet{name,weights}=>{let result=self.rigging.as_mut().and_then(|m|m.rigs.get_mut(id)).ok_or_else(||"object has no rig".to_owned()).and_then(|r|r.create_expression_set(name,weights.clone()));match result{Ok(())=>{o.properties.insert("facial.last_set".into(),Value::String(name.clone()));successes+=1},Err(e)=>failures.push(failure(id,"EXPRESSION_SET_FAILED",false,&e))}}
-                BatchAction::SetExpression{name,weight}=>{let result=self.rigging.as_mut().and_then(|m|m.rigs.get_mut(id)).ok_or_else(||"object has no rig".to_owned()).and_then(|r|r.set_expression(name,*weight));match result{Ok(())=>{o.properties.insert(format!("facial.weight.{name}"),serde_json::json!(weight));successes+=1},Err(e)=>failures.push(failure(id,"EXPRESSION_APPLY_FAILED",false,&e))}}
-                BatchAction::CreateProceduralRig{config}=>{let result=self.rigging.as_mut().and_then(|m|m.rigs.get_mut(id)).ok_or_else(||"object has no rig".to_owned()).and_then(|r|r.create_procedural_rig(config.clone()));match result{Ok(())=>{o.properties.insert("procedural.enabled".into(),Value::Bool(true));successes+=1},Err(e)=>failures.push(failure(id,"PROCEDURAL_RIG_FAILED",false,&e))}}
-                BatchAction::EvaluateProceduralRig{time}=>{let result=self.rigging.as_mut().and_then(|m|m.rigs.get_mut(id)).ok_or_else(||"object has no rig".to_owned()).and_then(|r|r.evaluate_procedural(*time));match result{Ok(())=>{o.properties.insert("procedural.time".into(),serde_json::json!(time));successes+=1},Err(e)=>failures.push(failure(id,"PROCEDURAL_EVALUATION_FAILED",false,&e))}}
+                BatchAction::CreateRetargetMap {
+                    name,
+                    source_object,
+                    mapping,
+                    scale_ratio,
+                } => {
+                    let result = self
+                        .rigging
+                        .as_mut()
+                        .ok_or_else(|| "rigging is not initialized".to_owned())
+                        .and_then(|m| {
+                            m.create_retarget_map(
+                                source_object,
+                                id,
+                                name,
+                                mapping.clone(),
+                                *scale_ratio,
+                            )
+                        });
+                    match result {
+                        Ok(report) => {
+                            o.properties
+                                .insert(format!("retarget.map.{name}"), serde_json::json!(report));
+                            successes += 1
+                        }
+                        Err(e) => failures.push(failure(id, "RETARGET_MAP_FAILED", false, &e)),
+                    }
+                }
+                BatchAction::ApplyRetargetedAnimation {
+                    map,
+                    source_clip,
+                    target_clip,
+                } => {
+                    let result = self
+                        .rigging
+                        .as_mut()
+                        .ok_or_else(|| "rigging is not initialized".to_owned())
+                        .and_then(|m| m.apply_retargeted_clip(id, map, source_clip, target_clip));
+                    match result {
+                        Ok(report) => {
+                            o.properties
+                                .insert("retarget.last_report".into(), serde_json::json!(report));
+                            o.properties.insert(
+                                "animation.last_retargeted".into(),
+                                Value::String(target_clip.clone()),
+                            );
+                            successes += 1
+                        }
+                        Err(e) => failures.push(failure(id, "RETARGET_APPLY_FAILED", false, &e)),
+                    }
+                }
+                BatchAction::CreateExpressionSet { name, weights } => {
+                    let result = self
+                        .rigging
+                        .as_mut()
+                        .and_then(|m| m.rigs.get_mut(id))
+                        .ok_or_else(|| "object has no rig".to_owned())
+                        .and_then(|r| r.create_expression_set(name, weights.clone()));
+                    match result {
+                        Ok(()) => {
+                            o.properties
+                                .insert("facial.last_set".into(), Value::String(name.clone()));
+                            successes += 1
+                        }
+                        Err(e) => failures.push(failure(id, "EXPRESSION_SET_FAILED", false, &e)),
+                    }
+                }
+                BatchAction::SetExpression { name, weight } => {
+                    let result = self
+                        .rigging
+                        .as_mut()
+                        .and_then(|m| m.rigs.get_mut(id))
+                        .ok_or_else(|| "object has no rig".to_owned())
+                        .and_then(|r| r.set_expression(name, *weight));
+                    match result {
+                        Ok(()) => {
+                            o.properties
+                                .insert(format!("facial.weight.{name}"), serde_json::json!(weight));
+                            successes += 1
+                        }
+                        Err(e) => failures.push(failure(id, "EXPRESSION_APPLY_FAILED", false, &e)),
+                    }
+                }
+                BatchAction::CreateProceduralRig { config } => {
+                    let result = self
+                        .rigging
+                        .as_mut()
+                        .and_then(|m| m.rigs.get_mut(id))
+                        .ok_or_else(|| "object has no rig".to_owned())
+                        .and_then(|r| r.create_procedural_rig(config.clone()));
+                    match result {
+                        Ok(()) => {
+                            o.properties
+                                .insert("procedural.enabled".into(), Value::Bool(true));
+                            successes += 1
+                        }
+                        Err(e) => failures.push(failure(id, "PROCEDURAL_RIG_FAILED", false, &e)),
+                    }
+                }
+                BatchAction::EvaluateProceduralRig { time } => {
+                    let result = self
+                        .rigging
+                        .as_mut()
+                        .and_then(|m| m.rigs.get_mut(id))
+                        .ok_or_else(|| "object has no rig".to_owned())
+                        .and_then(|r| r.evaluate_procedural(*time));
+                    match result {
+                        Ok(()) => {
+                            o.properties
+                                .insert("procedural.time".into(), serde_json::json!(time));
+                            successes += 1
+                        }
+                        Err(e) => {
+                            failures.push(failure(id, "PROCEDURAL_EVALUATION_FAILED", false, &e))
+                        }
+                    }
+                }
                 _ => failures.push(failure(id, "INVALID_ACTION", false, "FIX_ACTION")),
             }
         }
