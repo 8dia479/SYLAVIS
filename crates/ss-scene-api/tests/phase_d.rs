@@ -52,7 +52,7 @@ fn physics_run() -> (Vec<Vec<BodyState>>, Vec<BodyState>) {
         w.step(30, true);
         frames.push(w.states());
     }
-    w.step(540,true);
+    w.step(540, true);
     let end = w.states();
     (frames, end)
 }
@@ -129,8 +129,18 @@ fn phase_d_two_demo_previews_are_deterministic_fast_and_compact() {
     let out = output_dir();
     let (rail_frames, end) = physics_run();
     let second = physics_run().1;
-    assert!(rail_frames.iter().flatten().all(|s|s.position.iter().all(|p|p.is_finite()&&p.abs()<20.0)),"preview frames contain an escaped body");
-    let final_state=serde_json::json!(end.iter().filter(|s|s.name=="ball"||s.name.starts_with("domino-")).map(|s|(&s.name,s.position,s.rotation)).collect::<Vec<_>>());
+    assert!(
+        rail_frames
+            .iter()
+            .flatten()
+            .all(|s| s.position.iter().all(|p| p.is_finite() && p.abs() < 20.0)),
+        "preview frames contain an escaped body"
+    );
+    let final_state = serde_json::json!(end
+        .iter()
+        .filter(|s| s.name == "ball" || s.name.starts_with("domino-"))
+        .map(|s| (&s.name, s.position, s.rotation))
+        .collect::<Vec<_>>());
     println!("::notice title=PHASE_D_RAIL_FINAL_STATE::{final_state}");
     assert_eq!(end.len(), second.len());
     for (a, b) in end.iter().zip(&second) {
