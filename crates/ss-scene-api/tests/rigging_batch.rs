@@ -204,3 +204,24 @@ fn root_motion_reuses_existing_physics_body_without_reinitializing_it() {
         [2.0, 0.0, 0.0]
     );
 }
+
+fn request_action(operation:&str,id:&str,action:BatchAction)->BatchRequest{BatchRequest{operation_id:operation.into(),idempotency_key:None,retry_of:None,expected_scene_revision:None,dry_run:false,select:Selector{ids:vec![id.into()],..Default::default()},action}}
+
+#[test]
+fn retarget_expression_and_procedural_actions_use_selector_undo_flow(){
+    use ss_rigging::{AnimationClip,AnimationEvent,BoneKeyframe,MorphTarget,ProceduralRig,VertexDelta};
+    let mut api=SceneApi::default();api.upsert(object("source",false));api.upsert(object("target",false));
+    for id in ["source","target"]{assert_eq!(api.apply(create(&format!("rig-{id}"),None,vec![id])).succeeded,1);}
+    let mut clip=AnimationClip{name:"walk".into(),duration:1.0,keyframes:vec![BoneKeyframe{bone:"root".into(),time:0.0,transform:BoneTransform::default()},BoneKeyframe{bone:"root".into(),time:1.0,transform:BoneTransform{scale:[1.5,1.0,1.0],..Default::default()}}],..Default::default()};clip.events.push(AnimationEvent{time:0.5,name:"step".into(),payload:serde_json::Value::Null});
+    assert_eq!(api.apply(request_action("source-clip","source",BatchAction::CreateAnimation{clip})).succeeded,1);
+    let map=api.apply(request_action("map","target",BatchAction::CreateRetargetMap{name:"walk_map".into(),source_object:"source".into(),mapping:BTreeMap::new(),scale_ratio:Some(1.0)}));assert_eq!(map.succeeded,1);
+    assert_eq!(api.apply(request_action("retarget","target",BatchAction::ApplyRetargetedAnimation{map:"walk_map".into(),source_clip:"walk".into(),target_clip:"walk_retargeted".into()})).succeeded,1);
+    assert_eq!(api.apply(request_action("morph","target",BatchAction::CreateMorphTarget{target:MorphTarget{name:"smile".into(),deltas:vec![VertexDelta{vertex:0,delta:[0.0,0.0,0.2]}]}})).succeeded,1);
+    assert_eq!(api.apply(request_action("expr","target",BatchAction::CreateExpressionSet{name:"happy".into(),weights:BTreeMap::from([("smile".into(),0.8)])})).succeeded,1);
+    assert_eq!(api.apply(request_action("set-expr","target",BatchAction::SetExpression{name:"happy".into(),weight:0.5})).succeeded,1);
+    let config=ProceduralRig{seed:3,sway_bone:Some("root".into()),sway_amplitude:[0.0,0.0,0.1],frequency:1.0,look_at:None,foot_ik:None,previous_sway:[0.0;3]};
+    assert_eq!(api.apply(request_action("proc","target",BatchAction::CreateProceduralRig{config})).succeeded,1);
+    assert_eq!(api.apply(request_action("proc-tick","target",BatchAction::EvaluateProceduralRig{time:0.5})).succeeded,1);
+    assert!(api.undo());assert!(api.undo());assert!(api.undo());assert!(api.undo());assert!(api.undo());
+    assert_eq!(api.rig_count(),2);
+}
