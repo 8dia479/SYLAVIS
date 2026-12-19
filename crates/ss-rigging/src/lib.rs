@@ -167,9 +167,10 @@ impl RigInstance {
         if let Some(weights)=&self.morph_weights{for morph in &self.definition.morph_targets{let w=weights.get(&morph.name).copied().unwrap_or(0.0);for delta in &morph.deltas{if delta.vertex>=base.len(){return Err(format!("morph '{}' vertex {} outside mesh",morph.name,delta.vertex));}base[delta.vertex]=base[delta.vertex]+Vec3::from_array(delta.delta)*w;}}}
         if self.definition.influences.is_empty(){mesh.verts=base;return Ok(());}
         let pose=self.constrained_pose()?;let worlds=world_transforms(&self.definition.bones,&pose)?;
+        let rest_pose:BTreeMap<String,BoneTransform>=self.definition.bones.iter().map(|b|(b.name.clone(),b.rest.clone())).collect();let rest_world=world_transforms(&self.definition.bones,&rest_pose)?;
         let mut by_vertex:BTreeMap<usize,Vec<(&str,f64)>>=BTreeMap::new();
         for influence in &self.definition.influences{if influence.vertex>=base.len(){return Err(format!("skin vertex {} is outside mesh",influence.vertex));}by_vertex.entry(influence.vertex).or_default().push((&influence.bone,influence.weight));}
-        for (vertex,weights) in by_vertex{let original=base[vertex];let mut sum=Vec3::ZERO;let mut total=0.0;for (bone,weight) in weights{let Some((translation,rotation,scale))=worlds.get(bone)else{return Err(format!("skin references unknown bone '{bone}'"));};sum=sum+transform_point(original,*translation,*rotation,*scale)*weight;total+=weight;}base[vertex]=sum+original*(1.0-total);}
+        for (vertex,weights) in by_vertex{let original=base[vertex];let mut sum=Vec3::ZERO;let mut total=0.0;for (bone,weight) in weights{let Some((translation,rotation,scale))=worlds.get(bone)else{return Err(format!("skin references unknown bone '{bone}'"));};let Some((bind_translation,bind_rotation,bind_scale))=rest_world.get(bone)else{return Err(format!("skin bind references unknown bone '{bone}'"));};sum=sum+transform_point_relative(original,*translation,*rotation,*scale,*bind_translation,*bind_rotation,*bind_scale)*weight;total+=weight;}base[vertex]=sum+original*(1.0-total);}
         mesh.verts=base;Ok(())
     }
 }
@@ -200,6 +201,11 @@ fn validate_definition(d: &RigDefinition) -> Result<(), String> {
 fn skeleton_height(definition:&RigDefinition)->f64{definition.bones.iter().map(|bone|{let mut length=0.0;let mut current=Some(bone);let mut seen=BTreeSet::new();while let Some(item)=current{if !seen.insert(item.name.as_str()){break;}length+=Vec3::from_array(item.rest.translation).len();current=item.parent.as_ref().and_then(|name|definition.bones.iter().find(|b|b.name==*name));}length}).fold(0.0,f64::max).max(1e-6)}
 fn rotate(p: Vec3, r: [f64;3]) -> Vec3 { p.rotate_x(r[0]).rotate_y(r[1]).rotate_z(r[2]) }
 fn transform_point(p: Vec3, t: Vec3, r: [f64;3], s: Vec3) -> Vec3 { t + rotate(Vec3::new(p.x*s.x,p.y*s.y,p.z*s.z),r) }
+/// Apply the animated joint transform relative to its bind/rest world transform. This keeps a
+/// loaded skinned mesh unchanged in its rest pose and avoids applying joint translations twice.
+fn transform_point_relative(p:Vec3,t:Vec3,r:[f64;3],s:Vec3,bind_t:Vec3,bind_r:[f64;3],bind_s:Vec3)->Vec3{
+    let d=p-bind_t;let local=d.rotate_z(-bind_r[2]).rotate_y(-bind_r[1]).rotate_x(-bind_r[0]);let local=Vec3::new(local.x/bind_s.x.max(1e-12),local.y/bind_s.y.max(1e-12),local.z/bind_s.z.max(1e-12));transform_point(local,t,r,s)
+}
 fn world_transforms(bones:&[BoneDefinition], pose:&BTreeMap<String,BoneTransform>) -> Result<BTreeMap<String,(Vec3,[f64;3],Vec3)>,String> {
     fn resolve(name:&str,bones:&[BoneDefinition],pose:&BTreeMap<String,BoneTransform>,out:&mut BTreeMap<String,(Vec3,[f64;3],Vec3)>,active:&mut BTreeSet<String>) -> Result<(Vec3,[f64;3],Vec3),String> {
         if let Some(v)=out.get(name){return Ok(*v);} if !active.insert(name.to_owned()){return Err("rig hierarchy contains a cycle".into());}

@@ -212,9 +212,7 @@ fn phase_d_rail_dominoes_are_composed_with_selector_batches() {
     );
     assert_eq!(api.physics_states().len(), 35);
     assert_eq!(api.physics_stats().unwrap().body_count, 35);
-    println!(
-        "PHASE_D_MCP_METRICS domino_setup_calls={calls} request_response_bytes={bytes} bodies=35"
-    );
+    println!("::notice title=PHASE_D_MCP_METRICS::{{\"domino_setup_calls\":{calls},\"request_response_bytes\":{bytes},\"bodies\":35}}");
 }
 
 #[test]
@@ -285,8 +283,5 @@ fn phase_d_walk_clip_is_authored_reusable_and_root_motion_is_applied() {
     );
     let object = api.objects().get("walker").unwrap();
     assert_eq!(object.properties["transform.translation"][0], 0.65);
-    println!(
-        "PHASE_D_WALK_MCP_METRICS setup_calls={calls} request_response_bytes={bytes} clip_bytes={}",
-        include_str!("../../../demo/animations/walk-cycle.json").len()
-    );
+    println!("::notice title=PHASE_D_WALK_MCP_METRICS::{{\"setup_calls\":{calls},\"request_response_bytes\":{bytes},\"clip_bytes\":{}}}",include_str!("../../../demo/animations/walk-cycle.json").len());
 }
