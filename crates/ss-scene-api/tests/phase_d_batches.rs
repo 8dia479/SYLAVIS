@@ -221,10 +221,10 @@ fn phase_d_rail_dominoes_are_composed_with_selector_batches() {
 fn phase_d_walk_clip_is_authored_reusable_and_root_motion_is_applied(){
  let mut api=SceneApi::default();api.upsert(object("walker","walk"));let mut bytes=0usize;let mut calls=0usize;
  let mut imported=ss_rigging::import_gltf(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../ss-rigging/tests/assets/gltf_samples/RiggedFigure/RiggedFigure.glb")).unwrap();let definition=imported.rig.take().unwrap();
- assert_eq!(measure(request(20,"walk",BatchAction::CreateRig{definition},&mut api,&mut bytes,&mut calls),1);
+ assert_eq!(measure(request(20,"walk",BatchAction::CreateRig{definition}),&mut api,&mut bytes,&mut calls),1);
  let clip:ss_rigging::AnimationClip=serde_json::from_str(include_str!("../../../demo/animations/walk-cycle.json")).unwrap();
- assert_eq!(measure(request(21,"walk",BatchAction::CreateAnimation{clip},&mut api,&mut bytes,&mut calls),1);
- assert_eq!(measure(request(22,"walk",BatchAction::BlendAnimation{name:"phase_d_walk_cycle".into(),time:0.5,weight:1.0},&mut api,&mut bytes,&mut calls),1);
- assert_eq!(measure(request(23,"walk",BatchAction::ApplyRootMotion{clip:"phase_d_walk_cycle".into(),from_time:0.0,to_time:1.0},&mut api,&mut bytes,&mut calls),1);
+ assert_eq!(measure(request(21,"walk",BatchAction::CreateAnimation{clip}),&mut api,&mut bytes,&mut calls),1);
+ assert_eq!(measure(request(22,"walk",BatchAction::BlendAnimation{name:"phase_d_walk_cycle".into(),time:0.5,weight:1.0}),&mut api,&mut bytes,&mut calls),1);
+ assert_eq!(measure(request(23,"walk",BatchAction::ApplyRootMotion{clip:"phase_d_walk_cycle".into(),from_time:0.0,to_time:1.0}),&mut api,&mut bytes,&mut calls),1);
  let object=api.objects().get("walker").unwrap();assert_eq!(object.properties["transform.translation"][0],0.65);println!("PHASE_D_WALK_MCP_METRICS setup_calls={calls} request_response_bytes={bytes} clip_bytes={}",include_str!("../../../demo/animations/walk-cycle.json").len());
 }

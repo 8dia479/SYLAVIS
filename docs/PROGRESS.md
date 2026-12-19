@@ -8,7 +8,8 @@
 - Demo 1 will test an inclined ball rail and 30-domino cascade with only narrowly required sphere, collider material, and stable box-body support; no broad Friction/6A feature set.
 - Demo 2 will use Khronos RiggedFigure (CC-BY-4.0) and a newly authored reusable FK walk clip, not its bundled animation.
 - Both demos target selector-batch/MCP composition, Fast CPU renders, reproducible simulation, compact committed previews, and CI-measured call/byte/render data. CI validation and deliverables pending.
-- Initial physics extension and smoke tests were pushed (`682e519`). CI `50429511048` exposed that the first ramp placement let the ball miss the dominoes; geometry has been lowered/aligned for a direct cascade. That run also raced lockfile resolution after enabling GIF in the existing image crate; formatter workflow resolved the GPL-compatible `gif` dependency in `082d24a`. Need rerun full CI after these fixes.
+- Initial physics extension and smoke tests were pushed (`682e519`). CI `50429511048` exposed that the first ramp placement let the ball miss the dominoes; geometry has been lowered/aligned for a direct cascade. That run also raced lockfile resolution after enabling GIF in the existing image crate; formatter workflow resolved the GPL-compatible `gif` dependency in `082d24a`.
+- CI `50431638494` confirmed the earlier workspace pass had been blocked by a mismatched delimiter in the newly added walk-batch test; corrected before next CI. Physics and all non-Rust validation jobs passed in that run. Integrated preview job is gated on all tests and 2-vCPU benchmark jobs.
 
 
 ## Phase 5B-2a — Shape Keys, Constraints, Root Motion, Events (approved; complete in CI run 50344546224)
