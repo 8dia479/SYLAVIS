@@ -52,7 +52,7 @@ fn physics_run() -> (Vec<Vec<BodyState>>, Vec<BodyState>) {
         w.step(30, true);
         frames.push(w.states());
     }
-    w.step(540,true);
+    w.step(540, true);
     let end = w.states();
     (frames, end)
 }
@@ -63,7 +63,12 @@ fn append_at(scene: &mut PolyMesh, mut part: PolyMesh, p: [f32; 3], angle: f32) 
 }
 fn rail_frame(states: &[BodyState]) -> Vec<u8> {
     let mut m = PolyMesh::new();
-    append_at(&mut m, make_box(14.0, 20.0, 0.24, 0), [2.0, 0.0, -0.12], 0.0);
+    append_at(
+        &mut m,
+        make_box(14.0, 20.0, 0.24, 0),
+        [2.0, 0.0, -0.12],
+        0.0,
+    );
     append_at(
         &mut m,
         make_box(3.6, 0.84, 0.16, 0),
@@ -129,8 +134,18 @@ fn phase_d_two_demo_previews_are_deterministic_fast_and_compact() {
     let out = output_dir();
     let (rail_frames, end) = physics_run();
     let second = physics_run().1;
-    assert!(rail_frames.iter().flatten().all(|s|s.position.iter().all(|p|p.is_finite()&&p.abs()<20.0)),"preview frames contain an escaped body");
-    let final_state=serde_json::json!(end.iter().filter(|s|s.name=="ball"||s.name.starts_with("domino-")).map(|s|(&s.name,s.position,s.rotation)).collect::<Vec<_>>());
+    assert!(
+        rail_frames
+            .iter()
+            .flatten()
+            .all(|s| s.position.iter().all(|p| p.is_finite() && p.abs() < 20.0)),
+        "preview frames contain an escaped body"
+    );
+    let final_state = serde_json::json!(end
+        .iter()
+        .filter(|s| s.name == "ball" || s.name.starts_with("domino-"))
+        .map(|s| (&s.name, s.position, s.rotation))
+        .collect::<Vec<_>>());
     println!("::notice title=PHASE_D_RAIL_FINAL_STATE::{final_state}");
     assert_eq!(end.len(), second.len());
     for (a, b) in end.iter().zip(&second) {
@@ -147,7 +162,11 @@ fn phase_d_two_demo_previews_are_deterministic_fast_and_compact() {
         30,
         "not all dominoes fell"
     );
-    let ball=end.iter().find(|s|s.name=="ball").unwrap();assert!(ball.position[1]>=0.15,"ball did not settle on the catch deck: {ball:?}");
+    let ball = end.iter().find(|s| s.name == "ball").unwrap();
+    assert!(
+        ball.position[1] >= 0.15,
+        "ball did not settle on the catch deck: {ball:?}"
+    );
     let mut rail_render_us = Vec::new();
     let gif1 = rail_frames
         .iter()
