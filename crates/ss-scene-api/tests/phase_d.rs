@@ -128,7 +128,16 @@ fn phase_d_two_demo_previews_are_deterministic_fast_and_compact() {
     let out = output_dir();
     let (rail_frames, end) = physics_run();
     let second = physics_run().1;
-    let escaped=rail_frames.iter().flatten().filter(|s|s.name=="ball"||s.name.starts_with("domino-")).filter(|s|s.position.iter().any(|p|!p.is_finite()||p.abs()>20.0)).collect::<Vec<_>>();assert!(escaped.is_empty(),"physics bodies escaped visible demo bounds: {escaped:?}");
+    let escaped = rail_frames
+        .iter()
+        .flatten()
+        .filter(|s| s.name == "ball" || s.name.starts_with("domino-"))
+        .filter(|s| s.position.iter().any(|p| !p.is_finite() || p.abs() > 20.0))
+        .collect::<Vec<_>>();
+    assert!(
+        escaped.is_empty(),
+        "physics bodies escaped visible demo bounds: {escaped:?}"
+    );
     assert_eq!(end.len(), second.len());
     for (a, b) in end.iter().zip(&second) {
         assert_eq!(a.name, b.name);
