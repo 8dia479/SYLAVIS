@@ -411,3 +411,39 @@ jobs:
         run: cargo build --locked --release -p sculta-cli
       - name: Verify analytic B-Rep STEP exports with OpenCASCADE
         run: uv run --python 3.12 --with cadquery-ocp python bench/verify_occt_step.py --suite
+
+  phase-d-preview-assets:
+    name: Phase D 2-vCPU integrated demo renders and checked-in previews
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/arena/')
+    needs: [rust-validation, ss-physics-drop, ss-batch-benchmark, ss-rigging-benchmark, ss-render-benchmark, license-audit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          token: ${{ github.token }}
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache Rust artifacts
+        uses: Swatinem/rust-cache@v2
+      - name: Measure MCP-equivalent setup calls and serialized bytes
+        run: cargo test --locked -p ss-scene-api --test phase_d_batches -- --nocapture 2>&1 | tee /tmp/phase-d-batches.log
+      - name: Render both demos on exactly two allowed CPUs and commit previews
+        shell: bash
+        run: |
+          cpu_affinity=$(python3 -c 'import os; print(",".join(map(str, sorted(os.sched_getaffinity(0))[:2])))')
+          echo "Phase D renders pinned to CPUs ${cpu_affinity}; host nproc=$(nproc)"
+          set -o pipefail
+          SS_PHASE_D_OUTPUT=demo/generated taskset -c "${cpu_affinity}" cargo test --locked -p ss-scene-api --test phase_d -- --nocapture 2>&1 | tee /tmp/phase-d-render.log
+          grep 'PHASE_D_MCP_METRICS\|PHASE_D_WALK_MCP_METRICS' /tmp/phase-d-batches.log
+          grep 'PHASE_D_RENDER_METRICS' /tmp/phase-d-render.log
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add demo/generated/ball-domino.gif demo/generated/ball-domino.png demo/generated/human-walk.gif demo/generated/human-walk.png
+          if ! git diff --cached --quiet; then
+            git commit -m "Add generated Phase D demo preview assets"
+            git push origin "${GITHUB_REF_NAME}"
+          fi

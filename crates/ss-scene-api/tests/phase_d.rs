@@ -111,6 +111,7 @@ fn save_gif(name: &str, pngs: &[Vec<u8>], out: &Path) {
     fs::write(out.join(format!("{name}.gif")), &bytes).unwrap();
     fs::write(out.join(format!("{name}.png")), &pngs[pngs.len() / 2]).unwrap();
 }
+fn median(values:&mut [u64])->u64{values.sort_unstable();values[values.len()/2]}
 fn output_dir() -> PathBuf {
     let p = std::env::var_os("SS_PHASE_D_OUTPUT")
         .map(PathBuf::from)
@@ -139,10 +140,8 @@ fn phase_d_two_demo_previews_are_deterministic_fast_and_compact() {
         30,
         "not all dominoes fell"
     );
-    let gif1 = rail_frames
-        .iter()
-        .map(|s| rail_frame(s))
-        .collect::<Vec<_>>();
+    let mut rail_render_us=Vec::new();
+    let gif1 = rail_frames.iter().map(|s|{let start=std::time::Instant::now();let png=rail_frame(s);rail_render_us.push(start.elapsed().as_micros() as u64);png}).collect::<Vec<_>>();
     save_gif("ball-domino", &gif1, &out);
     let asset = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../ss-rigging/tests/assets/gltf_samples/RiggedFigure/RiggedFigure.glb");
@@ -154,13 +153,13 @@ fn phase_d_two_demo_previews_are_deterministic_fast_and_compact() {
         serde_json::from_str(include_str!("../../../demo/animations/walk-cycle.json")).unwrap();
     rig.create_clip(clip).unwrap();
     let base = gltf.meshes.remove(0);
-    let mut walk_frames = Vec::new();
+    let mut walk_frames = Vec::new();let mut walk_render_us=Vec::new();
     for frame in 0..12 {
         let t = frame as f64 / 12.0;
         rig.blend_clip("phase_d_walk_cycle", t, 1.0).unwrap();
         let mut posed = base.clone();
         rig.deform_mesh(&mut posed).unwrap();
-        walk_frames.push(
+        let start=std::time::Instant::now();walk_frames.push(
             render_view_png_with_options(
                 &posed,
                 192,
@@ -171,12 +170,12 @@ fn phase_d_two_demo_previews_are_deterministic_fast_and_compact() {
                 },
             )
             .unwrap(),
-        );
+        );walk_render_us.push(start.elapsed().as_micros() as u64);
     }
     assert!(
         walk_frames.windows(2).any(|w| w[0] != w[1]),
         "authored FK walk must alter rendered frames"
     );
     save_gif("human-walk", &walk_frames, &out);
-    println!("PHASE_D_PREVIEW frames_per_demo=12 resolution=192x192 rail_steps=900 physics_seconds=15 walk_clip_seconds=1 gif1_bytes={} gif2_bytes={}",fs::metadata(out.join("ball-domino.gif")).unwrap().len(),fs::metadata(out.join("human-walk.gif")).unwrap().len());
+    let rail_median=median(&mut rail_render_us);let walk_median=median(&mut walk_render_us);let a=fs::metadata(out.join("ball-domino.gif")).unwrap().len();let b=fs::metadata(out.join("human-walk.gif")).unwrap().len();println!("::notice title=PHASE_D_RENDER_METRICS::{{\"frames_per_demo\":12,\"resolution\":\"192x192\",\"rail_steps\":900,\"physics_seconds\":15,\"walk_clip_seconds\":1,\"rail_render_median_us\":{rail_median},\"walk_render_median_us\":{walk_median},\"ball_domino_gif_bytes\":{a},\"human_walk_gif_bytes\":{b}}}");
 }
