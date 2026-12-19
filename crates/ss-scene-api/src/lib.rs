@@ -115,9 +115,21 @@ pub enum BatchAction {
     AddGravity {
         gravity: [f32; 3],
     },
-    CreatePhysicsBodies { shape:ss_physics::ColliderShape, position:[f32;3], position_step:[f32;3], dynamic:bool, friction:f32, restitution:f32 },
-    SetPhysicsMaterial { friction:f32, restitution:f32 },
-    SetPhysicsRotation { euler_radians:[f32;3] },
+    CreatePhysicsBodies {
+        shape: ss_physics::ColliderShape,
+        position: [f32; 3],
+        position_step: [f32; 3],
+        dynamic: bool,
+        friction: f32,
+        restitution: f32,
+    },
+    SetPhysicsMaterial {
+        friction: f32,
+        restitution: f32,
+    },
+    SetPhysicsRotation {
+        euler_radians: [f32; 3],
+    },
     Collision {
         enabled: bool,
     },
@@ -679,7 +691,7 @@ impl SceneApi {
             )),
             _ => None,
         };
-        for (batch_index,id) in ids.iter().enumerate() {
+        for (batch_index, id) in ids.iter().enumerate() {
             if let Some(allowed) = &retry_targets {
                 if !allowed.as_ref().is_some_and(|set| set.contains(id)) {
                     let code = if allowed.is_none() {
@@ -755,18 +767,104 @@ impl SceneApi {
                     o.tags.insert(tag.clone());
                     successes += 1;
                 }
-                BatchAction::CreatePhysicsBodies { shape, position, position_step, dynamic, friction, restitution } => {
-                    let p=std::array::from_fn(|i|position[i]+position_step[i]*batch_index as f32);
-                    let material=ss_physics::ColliderMaterial{friction:*friction,restitution:*restitution};
-                    let world=self.physics.get_or_insert_with(||Rc::new(RefCell::new(PhysicsWorld::new())));
-                    let mut world=world.borrow_mut();
-                    let created=match shape {ss_physics::ColliderShape::Box{half_extents}=>world.add_box_material(id,p,*half_extents,*dynamic,material),ss_physics::ColliderShape::Sphere{radius}=>world.add_sphere(id,p,*radius,*dynamic,material)};
-                    if created{o.properties.insert("physics.position".into(),serde_json::json!(p));o.properties.insert("physics.friction".into(),serde_json::json!(friction));o.properties.insert("physics.restitution".into(),serde_json::json!(restitution));successes+=1;}else{failures.push(failure(id,"INVALID_PHYSICS_BODY",false,"CHECK_SHAPE_POSITION_OR_MATERIAL"));}
+                BatchAction::CreatePhysicsBodies {
+                    shape,
+                    position,
+                    position_step,
+                    dynamic,
+                    friction,
+                    restitution,
+                } => {
+                    let p = std::array::from_fn(|i| {
+                        position[i] + position_step[i] * batch_index as f32
+                    });
+                    let material = ss_physics::ColliderMaterial {
+                        friction: *friction,
+                        restitution: *restitution,
+                    };
+                    let world = self
+                        .physics
+                        .get_or_insert_with(|| Rc::new(RefCell::new(PhysicsWorld::new())));
+                    let mut world = world.borrow_mut();
+                    let created = match shape {
+                        ss_physics::ColliderShape::Box { half_extents } => {
+                            world.add_box_material(id, p, *half_extents, *dynamic, material)
+                        }
+                        ss_physics::ColliderShape::Sphere { radius } => {
+                            world.add_sphere(id, p, *radius, *dynamic, material)
+                        }
+                    };
+                    if created {
+                        o.properties
+                            .insert("physics.position".into(), serde_json::json!(p));
+                        o.properties
+                            .insert("physics.friction".into(), serde_json::json!(friction));
+                        o.properties
+                            .insert("physics.restitution".into(), serde_json::json!(restitution));
+                        successes += 1;
+                    } else {
+                        failures.push(failure(
+                            id,
+                            "INVALID_PHYSICS_BODY",
+                            false,
+                            "CHECK_SHAPE_POSITION_OR_MATERIAL",
+                        ));
+                    }
                 }
-                BatchAction::SetPhysicsMaterial {friction,restitution} => {
-                    let world=self.physics.get_or_insert_with(||Rc::new(RefCell::new(PhysicsWorld::new())));if world.borrow_mut().set_material(id,ss_physics::ColliderMaterial{friction:*friction,restitution:*restitution}){o.properties.insert("physics.friction".into(),serde_json::json!(friction));o.properties.insert("physics.restitution".into(),serde_json::json!(restitution));successes+=1;}else{failures.push(failure(id,"INVALID_PHYSICS_MATERIAL",false,"REQUIRES_BODY_AND_FRICTION_0_TO_10_RESTITUTION_0_TO_1"));}
+                BatchAction::SetPhysicsMaterial {
+                    friction,
+                    restitution,
+                } => {
+                    let world = self
+                        .physics
+                        .get_or_insert_with(|| Rc::new(RefCell::new(PhysicsWorld::new())));
+                    if world.borrow_mut().set_material(
+                        id,
+                        ss_physics::ColliderMaterial {
+                            friction: *friction,
+                            restitution: *restitution,
+                        },
+                    ) {
+                        o.properties
+                            .insert("physics.friction".into(), serde_json::json!(friction));
+                        o.properties
+                            .insert("physics.restitution".into(), serde_json::json!(restitution));
+                        successes += 1;
+                    } else {
+                        failures.push(failure(
+                            id,
+                            "INVALID_PHYSICS_MATERIAL",
+                            false,
+                            "REQUIRES_BODY_AND_FRICTION_0_TO_10_RESTITUTION_0_TO_1",
+                        ));
+                    }
                 }
-                BatchAction::SetPhysicsRotation {euler_radians} => {let world=self.physics.as_ref();if let Some(world)=world{if world.borrow_mut().set_rotation(id,*euler_radians){o.properties.insert("physics.rotation_euler".into(),serde_json::json!(euler_radians));successes+=1;}else{failures.push(failure(id,"INVALID_PHYSICS_ROTATION",false,"REQUIRES_BODY_AND_FINITE_RADIANS"));}}else{failures.push(failure(id,"PHYSICS_NOT_INITIALIZED",false,"CREATE_PHYSICS_BODY_FIRST"));}}
+                BatchAction::SetPhysicsRotation { euler_radians } => {
+                    let world = self.physics.as_ref();
+                    if let Some(world) = world {
+                        if world.borrow_mut().set_rotation(id, *euler_radians) {
+                            o.properties.insert(
+                                "physics.rotation_euler".into(),
+                                serde_json::json!(euler_radians),
+                            );
+                            successes += 1;
+                        } else {
+                            failures.push(failure(
+                                id,
+                                "INVALID_PHYSICS_ROTATION",
+                                false,
+                                "REQUIRES_BODY_AND_FINITE_RADIANS",
+                            ));
+                        }
+                    } else {
+                        failures.push(failure(
+                            id,
+                            "PHYSICS_NOT_INITIALIZED",
+                            false,
+                            "CREATE_PHYSICS_BODY_FIRST",
+                        ));
+                    }
+                }
                 BatchAction::AddGravity { gravity } if gravity.iter().all(|v| v.is_finite()) => {
                     let world = self
                         .physics
