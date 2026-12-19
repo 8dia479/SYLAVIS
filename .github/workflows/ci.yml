@@ -437,7 +437,7 @@ jobs:
           set -euxo pipefail
           cpu_affinity=$(python3 -c 'import os; print(",".join(map(str, sorted(os.sched_getaffinity(0))[:2])))')
           echo "Phase D renders pinned to CPUs ${cpu_affinity}; host nproc=$(nproc)"
-          SS_PHASE_D_OUTPUT=demo/generated taskset -c "${cpu_affinity}" cargo test --locked -p ss-scene-api --test phase_d -- --nocapture 2>&1 | tee /tmp/phase-d-render.log
+          SS_PHASE_D_OUTPUT="${GITHUB_WORKSPACE}/demo/generated" taskset -c "${cpu_affinity}" cargo test --locked -p ss-scene-api --test phase_d -- --nocapture 2>&1 | tee /tmp/phase-d-render.log
           echo '--- MCP measurements ---'; cat /tmp/phase-d-batches.log
           echo '--- Render measurements ---'; cat /tmp/phase-d-render.log
           echo '--- Generated preview files ---'; find demo/generated -maxdepth 1 -type f -printf '%p %s bytes\\n'
