@@ -2,7 +2,7 @@
 
 # SYLAVIS roadmap
 
-Authorized scope: Phase 0–5B-1. Phase 5B-2+ is not approved and must not be implemented.
+Authorized scope: Phase 0–5B-2b. Phase 6 and later are not approved and must not be implemented.
 
 ## Phase 0 — Sculta investigation and repository foundation
 
@@ -97,11 +97,12 @@ Phase 1 passed Actions run [49800294119](https://github.com/8dia479/SYLAVIS/acti
 - [x] Publish fixed-workload, same-run normalized benchmark ratios and a run-variance policy; pass CI and record measured annotation values (run `50349008170`, check `155321038876`).
 - [x] Record the stage-A completion checkpoint in `PROGRESS.md` before starting 5B-2b.
 
-## Phase 5B-2b — Retargeting, Facial, Procedural Animation (approved; in progress)
+## Phase 5B-2b — Retargeting, Facial, Procedural Animation (approved; complete)
 
-- [ ] Motion retargeting: automatic name mapping plus manual overrides, scale correction, and per-bone mapping failure report.
-- [ ] Facial animation: named expression sets and weight clips composed with ordinary Shape Keys/morph weights.
-- [ ] Procedural animation: seeded deterministic sway, look-at target tracking, and bounded two-link foot placement correction; no general-purpose physics or arbitrary graph scripting.
-- [ ] Expose selector batches with per-target failures/retry/undo. Planned names: `CreateRetargetMap`, `ApplyRetargetedAnimation`, `CreateExpressionSet`, `SetExpression`, and `SetProceduralRig`.
-- [ ] Add lazy initialization, renderer pixel integration, deterministic repeatability, and 2-core benchmarks.
+- [x] Motion retargeting: automatic bone-name mapping, manual overrides, source/target skeleton-height scale correction, and mapped/unmapped-bone report.
+- [x] Facial animation: named expression sets compose weights over ordinary morph targets; expression state is lazy.
+- [x] Procedural animation: seeded deterministic sway, world-target look-at, and two-link foot IK; no general-purpose physics or arbitrary graph scripting.
+- [x] Expose selector batches for retarget map creation/application, expression creation/application, and procedural rig creation/evaluation with per-target failure, retry, and undo behavior.
+- [x] Add deterministic repeatability and renderer-pixel tests, plus fixed-workload retarget/procedural 2-vCPU measurements.
+- [x] Pass full stable/Rust 1.82 workspace validation, formatting, regressions, GPL audit, upstream and benchmark jobs on final implementation checkpoint (Actions run `50424194778`, commit `350f02f`).
 - Do not implement Phase 6 or later.

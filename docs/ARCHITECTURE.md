@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
-# SYLAVIS architecture — approved scope through Phase 3
+# SYLAVIS architecture — approved scope through Phase 5B-2b
 
 ## Upstream baseline
 
@@ -260,4 +260,6 @@ Final feature validation passed in CI run `50341937177` on feature commit `55f51
 
 ## Phase 5B-2b — Motion retargeting, facial, and procedural animation (approved; in progress)
 
-Scope: automatic bone-name retarget mapping plus explicit manual overrides, source/target height ratio correction, and per-bone mapping failure reports; named facial expression sets and weighted clips composed over the existing morph targets; and deterministic seeded sway, target look-at, and bounded two-link foot placement correction. No arbitrary scripting graph or general-purpose physics solver is included. Retargeting/expression/procedural operations use selector-batch actions, failed-only retry pages, and snapshot undo. Planned action names: `CreateRetargetMap`, `ApplyRetargetedAnimation`, `CreateExpressionSet`, `SetExpression`, and `SetProceduralRig`. Phase 6 and later remain unapproved.
+Implemented scope: automatic bone-name retarget mapping plus explicit manual overrides, source/target skeleton-height ratio correction, and mapped/unmapped bone reports; named expression sets operating on existing morph weights; and deterministic seeded sway, world-target look-at, and two-link foot IK. No arbitrary scripting graph or general-purpose physics solver is included. Selector-batch actions (`CreateRetargetMap`, `ApplyRetargetedAnimation`, `CreateExpressionSet`, `SetExpression`, `CreateProceduralRig`, and `EvaluateProceduralRig`) preserve per-target failure, failed-only retry, and snapshot undo semantics. Tests cover manual mapping and scale application, expression/morph weights, deterministic procedural evaluation, renderer pixel impact, and the batch undo path. Full CI passed on implementation commit `3592b48` and the formatted checkpoint `350f02f` (run `50424194778`; stable and Rust 1.82). Phase 6 and later remain unapproved.
+
+The 2-vCPU benchmark (two allowed CPUs, nine rounds) now includes retargeting (50 clips × 64 tracks) and procedural evaluation (500 steps), and reports all medians, MADs, and raw samples. Run `50424194778`, annotation `155581599186`: retarget 1,256 µs median / 6 µs MAD; procedural 35 µs / 1 µs. Same-run normalized ratios were morph/plain skinning 1.04578, constraints/blend 0.39340, retarget 50 operations per 50-blend equivalent 1.62484, and procedural-step/blend-call 0.004528. These are initial observed values, not cross-run regression thresholds. Continue to compare normalized same-run costs and do not treat absolute wall time across runners as a regression verdict.
