@@ -27,7 +27,7 @@ The walk setup is configured through `CreateRig`, `CreateAnimation` (the stored 
 
 ## Phase 6A: friction incline
 
-The new Fast preview `generated/friction-incline.gif` compares two boxes on one 20-degree ramp (wet/slick coefficient 0.03 versus grippy 0.95); the 12-frame test requires both to move and the slick box to travel at least 0.35 m farther. Render resolution is 256×256. The same deterministic scene is run twice. CI records exact preview file size and measured outcomes. Use `SS_PHASE_6A_OUTPUT=demo/generated cargo test --locked -p ss-scene-api --test phase_6a phase_6a_incline_friction_demo_is_deterministic_visible_and_compact -- --nocapture` to reproduce.
+The new Fast preview `generated/friction-incline.gif` compares two boxes on one 20-degree ramp (wet/slick coefficient 0.03 versus grippy 0.95); the 12-frame test requires visible motion and the slick box to travel at least 0.35 m farther. Render resolution is 256×256. A separate Rapier incline test compares measured sliding/rolling sphere distances to ideal theory within 40%. The same deterministic scenes are rerun for reproducibility. CI records exact preview file size and measured outcomes. Use `SS_PHASE_6A_OUTPUT=demo/generated cargo test --locked -p ss-scene-api --test phase_6a phase_6a_incline_friction_demo_is_deterministic_visible_and_compact -- --nocapture` to reproduce.
 
 ## Deliberate limits
 
