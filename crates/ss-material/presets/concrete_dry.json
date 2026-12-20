@@ -4,6 +4,7 @@
   "tags": ["concrete", "pavement", "dry"],
   "base_asset": "builtin://procedural/surface-grain-v1",
   "allowed_overrides": ["base_color", "metallic", "roughness"],
+  "physics": {"static_friction": 0.82, "kinetic_friction": 0.68, "restitution": 0.0, "rolling_resistance": 0.04},
   "pbr": {
     "base_color": [0.48, 0.47, 0.44, 1.0],
     "metallic": 0.0,

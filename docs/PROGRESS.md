@@ -4,6 +4,12 @@
 
 ## Phase D — Integrated demos (approved; implementation and CI validation complete; visual limitation recorded)
 
+## Phase 6A — SS Physics 2 Friction (approved; underway; 6B+ not approved)
+
+- Phase 6A integrates the existing Drop physics world with an explicitly lazy Friction module; Drop-only tests must prove Friction remains uninitialized. Scope includes static/kinetic friction, restitution, rolling-resistance coefficient, contact outcome classification, material presets, and batch actions; no 6B work.
+- Added `add_friction` and `set_restitution` batch action schemas, a Friction module, Coulomb incline-angle and ideal travel helper tests, new per-preset physics coefficients, lazy-load/undo integration coverage, and a Fast inclined low/high-friction box GIF test/CI generation step. These are unverified until CI runs; local Rust toolchain is absent in this environment.
+- CI benchmark now measures Drop and Drop+Friction workload on the same 2-vCPU job with 1,000 bodies / 120 fixed steps; will record only the actual check annotation values after completion. Rolling resistance is currently coefficient metadata/diagnostic rather than a full torque solver; explicitly documented in `docs/PHASE6A_FRICTION.md`.
+
 - Authorized scope is the integrated demo milestone only; Phase 6 and later remain unapproved.
 - Demo 1 will test an inclined ball rail and 30-domino cascade with only narrowly required sphere, collider material, and stable box-body support; no broad Friction/6A feature set.
 - Demo 2 will use Khronos RiggedFigure (CC-BY-4.0) and a newly authored reusable FK walk clip, not its bundled animation.

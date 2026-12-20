@@ -29,6 +29,34 @@ impl Default for ColliderMaterial {
         }
     }
 }
+/// Phase 6A contact coefficients. Kinetic friction is delegated to Rapier; static and rolling
+/// terms drive the incline outcome model and contact-state classification.
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize, PartialEq)]
+pub struct FrictionMaterial {
+    pub static_coefficient: f32,
+    pub kinetic_coefficient: f32,
+    pub rolling_resistance: f32,
+}
+impl FrictionMaterial {
+    pub fn valid(self) -> bool {
+        self.static_coefficient.is_finite() && self.static_coefficient >= 0.0
+            && self.kinetic_coefficient.is_finite() && self.kinetic_coefficient >= 0.0
+            && self.rolling_resistance.is_finite() && (0.0..=1.0).contains(&self.rolling_resistance)
+    }
+    pub fn incline_slips(self, angle_radians: f32) -> bool {
+        !angle_radians.is_finite() || angle_radians.tan() > self.static_coefficient
+    }
+    /// Ideal point-mass travel along a constant incline; excludes impacts and rolling rotation.
+    pub fn ideal_slide_distance(self, angle_radians: f32, seconds: f32, gravity: f32) -> Option<f32> {
+        if !self.valid() || !angle_radians.is_finite() || !seconds.is_finite() || seconds < 0.0 || !gravity.is_finite() || gravity <= 0.0 || !self.incline_slips(angle_radians) { return None; }
+        let acceleration = gravity * (angle_radians.sin() - self.kinetic_coefficient * angle_radians.cos()).max(0.0);
+        Some(0.5 * acceleration * seconds * seconds)
+    }
+}
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ContactOutcome { Resting, Sliding, Rolling }
+
 #[derive(Clone, Debug, Default, serde::Serialize)]
 pub struct PhysicsStats {
     pub steps: u64,
@@ -47,6 +75,25 @@ fn valid_material(m: ColliderMaterial) -> bool {
         && m.friction >= 0.0
         && m.restitution.is_finite()
         && (0.0..=1.0).contains(&m.restitution)
+}
+
+/// Lazily-created Friction dependency module; Drop remains usable without it.
+#[derive(Clone, Debug, Default)]
+pub struct FrictionModule { materials: BTreeMap<String, FrictionMaterial> }
+impl FrictionModule {
+    pub fn assign(&mut self, id: impl Into<String>, material: FrictionMaterial) -> bool {
+        if !material.valid() { return false; }
+        self.materials.insert(id.into(), material);
+        true
+    }
+    pub fn material(&self, id: &str) -> Option<FrictionMaterial> { self.materials.get(id).copied() }
+    pub fn classify(&self, id: &str, tangential_speed: f32, angular_speed: f32) -> Option<ContactOutcome> {
+        let m = self.material(id)?;
+        if !tangential_speed.is_finite() || !angular_speed.is_finite() { return None; }
+        Some(if tangential_speed.abs() < 0.015 && angular_speed.abs() < 0.015 { ContactOutcome::Resting }
+        else if angular_speed.abs() > 0.05 && tangential_speed.abs() < 0.15 { ContactOutcome::Rolling }
+        else { ContactOutcome::Sliding })
+    }
 }
 
 /// Not constructed until an explicit physics operation is requested.
@@ -494,6 +541,23 @@ mod tests {
         assert!(world.stats().steps == 120);
     }
     #[test]
+    #[ignore = "measured in the dedicated GitHub Actions 2-vCPU job"]
+    fn microbenchmark_friction_1000() {
+        use std::time::Instant;
+        let mut world = PhysicsWorld::new();
+        world.add_box("floor", [0.0, -0.5, 0.0], [100.0, 0.5, 100.0], false);
+        let material = FrictionMaterial { static_coefficient: 0.8, kinetic_coefficient: 0.6, rolling_resistance: 0.025 };
+        let mut friction = FrictionModule::default();
+        for i in 0..1000 {
+            let id = format!("body-{i}");
+            world.add_box_material(&id, [(i % 40) as f32, 2.0 + (i / 40) as f32, 0.0], [0.25; 3], true, ColliderMaterial { friction: material.kinetic_coefficient, restitution: 0.0 });
+            friction.assign(id, material);
+        }
+        let start = Instant::now(); world.step(120, true); let elapsed = start.elapsed();
+        println!("SS Physics Friction benchmark: bodies={} steps=120 elapsed_us={} contacts={} friction_materials={}", world.stats().body_count, elapsed.as_micros(), world.stats().contact_pairs, 1000);
+        assert_eq!(world.stats().steps, 120);
+    }
+    #[test]
     fn rigid_body_collision_prevents_fall_through() {
         let mut world = PhysicsWorld::new();
         assert!(world.add_box("floor", [0.0, -0.5, 0.0], [10.0, 0.5, 10.0], false));
@@ -528,5 +592,28 @@ mod tests {
         assert!(!w.add_box("x", [0.0; 3], [0.0; 3], true));
         assert!(w.add_box("x", [0.0; 3], [1.0; 3], true));
         assert!(!w.add_box("x", [0.0; 3], [1.0; 3], true));
+    }
+    #[test]
+    fn friction_angle_and_ideal_slide_distance_match_coulomb_theory() {
+        let sticky = FrictionMaterial { static_coefficient: 0.8, kinetic_coefficient: 0.6, rolling_resistance: 0.02 };
+        let slick = FrictionMaterial { static_coefficient: 0.1, kinetic_coefficient: 0.05, rolling_resistance: 0.0 };
+        let theta = 20_f32.to_radians();
+        assert!(!sticky.incline_slips(theta)); // tan(20°)=0.364 < μs
+        assert!(slick.incline_slips(theta));
+        let d = slick.ideal_slide_distance(theta, 2.0, 9.81).unwrap();
+        let expected = 0.5 * 9.81 * (theta.sin() - 0.05 * theta.cos()) * 4.0;
+        assert!((d - expected).abs() < 1e-5);
+        assert!(sticky.ideal_slide_distance(theta, 2.0, 9.81).is_none());
+    }
+    #[test]
+    fn friction_module_classifies_contact_and_is_deterministic() {
+        let m = FrictionMaterial { static_coefficient: 0.6, kinetic_coefficient: 0.4, rolling_resistance: 0.03 };
+        let mut a = FrictionModule::default(); let mut b = FrictionModule::default();
+        for module in [&mut a, &mut b] { assert!(module.assign("box", m)); }
+        assert_eq!(a.classify("box", 0.0, 0.0), Some(ContactOutcome::Resting));
+        assert_eq!(a.classify("box", 0.1, 1.2), Some(ContactOutcome::Rolling));
+        assert_eq!(a.classify("box", 1.2, 0.0), Some(ContactOutcome::Sliding));
+        assert_eq!(a.classify("box", 0.1, 1.2), b.classify("box", 0.1, 1.2));
+        assert!(!a.assign("bad", FrictionMaterial { kinetic_coefficient: -1.0, ..m }));
     }
 }

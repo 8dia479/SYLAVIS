@@ -25,6 +25,10 @@ The tests count each selector-batch request once and sum compact JSON-serialized
 
 The walk setup is configured through `CreateRig`, `CreateAnimation` (the stored JSON clip), `BlendAnimation`/root-motion application and the render sampling loop. Measured by check 155624294503: domino setup 8 calls / 5,198 serialized bytes / 35 bodies; walk setup 4 calls / 74,244 serialized bytes / 1,946-byte clip. Byte totals are compact JSON request+response payloads, excluding MCP JSON-RPC envelope/transport overhead.
 
+## Phase 6A: friction incline
+
+The new Fast preview `generated/friction-incline.gif` compares two boxes on one 20-degree ramp (wet/slick coefficient 0.03 versus grippy 0.95); the 12-frame test requires both to move and the slick box to travel at least 0.35 m farther. Render resolution is 256×256. The same deterministic scene is run twice. CI records exact preview file size and measured outcomes. Use `SS_PHASE_6A_OUTPUT=demo/generated cargo test --locked -p ss-scene-api --test phase_6a phase_6a_incline_friction_demo_is_deterministic_visible_and_compact -- --nocapture` to reproduce.
+
 ## Deliberate limits
 
 Phase D adds only sphere colliders, per-body friction/restitution values, Euler rotation for physics bodies, and simple stable thin-box domino setup. It does not implement the broader Phase 6A friction system, material contact models, arbitrary collider editing, or cross-platform bit-identical physics guarantees. Physics repeatability is specified only for the same Rapier build/architecture. RiggedFigure import currently warns that inverse-bind matrices are not evaluated; inspect the committed preview for deformation limitations.

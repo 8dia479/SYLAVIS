@@ -69,6 +69,10 @@ jobs:
             result=${PIPESTATUS[0]}
           fi
           if [ "$result" -eq 0 ]; then
+            cargo test --locked -p ss-scene-api --test phase_6a -- --nocapture 2>&1 | tee -a /tmp/physics-tests.log
+            result=${PIPESTATUS[0]}
+          fi
+          if [ "$result" -eq 0 ]; then
             cargo test --locked -p sculta-mcp ss_physics_mcp_activation_step_checkpoint_and_stats -- --nocapture 2>&1 | tee -a /tmp/physics-tests.log
             result=${PIPESTATUS[0]}
           fi
@@ -88,9 +92,18 @@ jobs:
         run: |
           set -o pipefail
           cargo test --release --locked -p ss-physics microbenchmark_drop_1000 -- --ignored --nocapture 2>&1 | tee /tmp/physics-bench.log
-          benchmark_line=$(grep 'SS Physics Drop benchmark' /tmp/physics-bench.log)
-          echo "$benchmark_line" >> "$GITHUB_STEP_SUMMARY"
-          echo "::notice title=SS Physics 2-vCPU benchmark::$benchmark_line"
+          cargo test --release --locked -p ss-physics microbenchmark_friction_1000 -- --ignored --nocapture 2>&1 | tee -a /tmp/physics-bench.log
+          python3 - <<'PY'
+          import json,re
+          text=open('/tmp/physics-bench.log',encoding='utf-8').read()
+          drop=int(re.search(r'SS Physics Drop benchmark:.*?elapsed_us=(\d+)',text).group(1))
+          friction=int(re.search(r'SS Physics Friction benchmark:.*?elapsed_us=(\d+)',text).group(1))
+          result={'bodies':1000,'steps':120,'drop_elapsed_us':drop,'friction_elapsed_us':friction,'additional_us':friction-drop,'overhead_percent':round((friction/drop-1)*100,2) if drop else None}
+          line='PHASE_6A_2VCPU_BENCHMARK '+json.dumps(result,separators=(',',':'))
+          print('::notice title=Phase 6A Drop vs Friction 2-vCPU::'+line)
+          with open('/tmp/phase-6a-benchmark.json','w') as f: f.write(json.dumps(result,indent=2)+'\\n')
+          with open(__import__('os').environ['GITHUB_STEP_SUMMARY'],'a') as f: f.write('```json\\n'+json.dumps(result,indent=2)+'\\n```\\n')
+          PY
 
   rust-validation:
     name: Rust validation (${{ matrix.rust }})
@@ -413,7 +426,7 @@ jobs:
         run: uv run --python 3.12 --with cadquery-ocp python bench/verify_occt_step.py --suite
 
   phase-d-preview-assets:
-    name: Phase D 2-vCPU integrated demo renders and checked-in previews
+    name: Phase D/6A 2-vCPU demo renders and checked-in previews
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/arena/')
     needs: [rust-validation, ss-physics-drop, ss-batch-benchmark, ss-rigging-benchmark, ss-render-benchmark, license-audit]
     runs-on: ubuntu-latest
@@ -438,14 +451,17 @@ jobs:
           cpu_affinity=$(python3 -c 'import os; print(",".join(map(str, sorted(os.sched_getaffinity(0))[:2])))')
           echo "Phase D renders pinned to CPUs ${cpu_affinity}; host nproc=$(nproc)"
           SS_PHASE_D_OUTPUT="${GITHUB_WORKSPACE}/demo/generated" taskset -c "${cpu_affinity}" cargo test --locked -p ss-scene-api --test phase_d -- --nocapture 2>&1 | tee /tmp/phase-d-render.log
+          SS_PHASE_6A_OUTPUT="${GITHUB_WORKSPACE}/demo/generated" taskset -c "${cpu_affinity}" cargo test --locked -p ss-scene-api --test phase_6a phase_6a_incline_friction_demo_is_deterministic_visible_and_compact -- --nocapture 2>&1 | tee /tmp/phase-6a-render.log
           echo '--- MCP measurements ---'; cat /tmp/phase-d-batches.log
           echo '--- Render measurements ---'; cat /tmp/phase-d-render.log
+          echo '--- Phase 6A friction preview ---'; cat /tmp/phase-6a-render.log
           echo '--- Generated preview files ---'; find demo/generated -maxdepth 1 -type f -printf '%p %s bytes\\n'
           test -s demo/generated/ball-domino.gif && test -s demo/generated/ball-domino.png
           test -s demo/generated/human-walk.gif && test -s demo/generated/human-walk.png
+          test -s demo/generated/friction-incline.gif && test -s demo/generated/friction-incline.png
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f demo/generated/ball-domino.gif demo/generated/ball-domino.png demo/generated/human-walk.gif demo/generated/human-walk.png
+          git add -f demo/generated/ball-domino.gif demo/generated/ball-domino.png demo/generated/human-walk.gif demo/generated/human-walk.png demo/generated/friction-incline.gif demo/generated/friction-incline.png
           git status --short
           if ! git diff --cached --quiet; then
             git commit -m "Add generated Phase D demo preview assets"

@@ -38,6 +38,10 @@ pub struct AssetProvenance {
     pub source_url: Option<String>,
 }
 
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
+pub struct PhysicsMaterialPreset { pub static_friction: f32, pub kinetic_friction: f32, pub restitution: f32, pub rolling_resistance: f32 }
+impl PhysicsMaterialPreset { fn valid(self) -> bool { self.static_friction.is_finite() && self.static_friction >= 0.0 && self.kinetic_friction.is_finite() && self.kinetic_friction >= 0.0 && self.restitution.is_finite() && (0.0..=1.0).contains(&self.restitution) && self.rolling_resistance.is_finite() && (0.0..=1.0).contains(&self.rolling_resistance) } }
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct MaterialPreset {
     pub schema_version: u32,
@@ -46,6 +50,8 @@ pub struct MaterialPreset {
     pub base_asset: String,
     pub allowed_overrides: Vec<String>,
     pub pbr: PbrParameters,
+    #[serde(default)]
+    pub physics: Option<PhysicsMaterialPreset>,
     pub procedural: ProceduralVariation,
     pub provenance: Vec<AssetProvenance>,
 }
@@ -57,6 +63,7 @@ pub struct ResolvedMaterial {
     pub base_asset: String,
     pub allowed_overrides: Vec<String>,
     pub pbr: PbrParameters,
+    pub physics: Option<PhysicsMaterialPreset>,
     pub procedural: ProceduralVariation,
     pub provenance: Vec<AssetProvenance>,
 }
@@ -81,6 +88,7 @@ impl MaterialPreset {
             || self.pbr.emissive.iter().any(|v| !v.is_finite() || !(0.0..=1.0).contains(v)) {
             return Err("PBR values must be finite; color, metallic, emissive in [0,1], roughness in [0.04,1]".into());
         }
+        if self.physics.is_some_and(|p| !p.valid()) { return Err("physics coefficients must be finite and nonnegative; restitution and rolling resistance in [0,1]".into()); }
         let allowed: BTreeSet<_> = self.allowed_overrides.iter().collect();
         if allowed.len() != self.allowed_overrides.len() { return Err("allowed_overrides contains duplicates".into()); }
         if allowed.iter().any(|k| !matches!(k.as_str(), "base_color" | "metallic" | "roughness")) {
@@ -168,7 +176,7 @@ impl MaterialLibrary {
         }
         let mut resolved = ResolvedMaterial {
             preset_id: preset.id.clone(), tags: preset.tags.clone(), base_asset: preset.base_asset.clone(),
-            allowed_overrides: preset.allowed_overrides.clone(), pbr, procedural: preset.procedural.clone(), provenance: preset.provenance.clone(),
+            allowed_overrides: preset.allowed_overrides.clone(), pbr, physics: preset.physics, procedural: preset.procedural.clone(), provenance: preset.provenance.clone(),
         };
         // Apply parameter-only procedural variation without duplicating source texture assets.
         if !overrides.contains_key("base_color") && resolved.procedural.model == "face_noise_v1" {
@@ -239,6 +247,7 @@ mod tests {
     fn builtins_share_cc0_base_asset_and_have_pbr_and_override_metadata() {
         let lib = MaterialLibrary::default();
         let wet = lib.preset("ASPHALT_WET_OLD").unwrap();
+        assert!(wet.physics.unwrap().static_friction < lib.preset("CONCRETE_DRY").unwrap().physics.unwrap().static_friction);
         let dry = lib.preset("CONCRETE_DRY").unwrap();
         assert_eq!(wet.base_asset, dry.base_asset);
         assert!(wet.tags.contains(&"wet".to_string()));

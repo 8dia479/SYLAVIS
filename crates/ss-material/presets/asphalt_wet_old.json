@@ -4,6 +4,7 @@
   "tags": ["asphalt", "road", "wet", "aged"],
   "base_asset": "builtin://procedural/surface-grain-v1",
   "allowed_overrides": ["base_color", "metallic", "roughness"],
+  "physics": {"static_friction": 0.18, "kinetic_friction": 0.12, "restitution": 0.02, "rolling_resistance": 0.015},
   "pbr": {
     "base_color": [0.105, 0.115, 0.125, 1.0],
     "metallic": 0.02,

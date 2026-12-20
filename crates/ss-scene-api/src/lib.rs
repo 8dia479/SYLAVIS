@@ -127,6 +127,8 @@ pub enum BatchAction {
         friction: f32,
         restitution: f32,
     },
+    AddFriction { static_coefficient: f32, kinetic_coefficient: f32, rolling_resistance: f32 },
+    SetRestitution { coefficient: f32 },
     SetPhysicsRotation {
         euler_radians: [f32; 3],
     },
@@ -261,6 +263,8 @@ pub struct SceneApi {
     source_scene_revision: Option<u64>,
     shared_undo_scene_revisions: Vec<u64>,
     physics: Option<Rc<RefCell<PhysicsWorld>>>,
+    friction: Option<ss_physics::FrictionModule>,
+    friction_undo: Vec<Option<ss_physics::FrictionModule>>,
     physics_checkpoints: BTreeMap<String, Checkpoint>,
     physics_undo: Vec<Option<Checkpoint>>,
     material_library: ss_material::MaterialLibrary,
@@ -274,9 +278,9 @@ impl SceneApi {
         self.revision
     }
     /// The physics engine is not constructed until an explicit physics operation asks for it.
-    pub fn physics_initialized(&self) -> bool {
-        self.physics.is_some()
-    }
+    pub fn physics_initialized(&self) -> bool { self.physics.is_some() }
+    /// Friction depends on Drop but is loaded only by an explicit friction action.
+    pub fn friction_initialized(&self) -> bool { self.friction.is_some() }
     pub fn physics_enable(&mut self) {
         self.physics
             .get_or_insert_with(|| Rc::new(RefCell::new(PhysicsWorld::new())));
@@ -644,6 +648,7 @@ impl SceneApi {
             .as_ref()
             .map(|world| world.borrow().checkpoint());
         let rigging_before = self.rigging.clone();
+        let friction_before = self.friction.clone();
         let missing_ids = req
             .select
             .ids
@@ -747,10 +752,18 @@ impl SceneApi {
                             "material_procedural".into(),
                             serde_json::to_value(&resolved.procedural).unwrap_or(Value::Null),
                         );
-                        o.properties.insert(
-                            "material_provenance".into(),
-                            serde_json::to_value(&resolved.provenance).unwrap_or(Value::Null),
-                        );
+                        o.properties.insert("material_provenance".into(), serde_json::to_value(&resolved.provenance).unwrap_or(Value::Null));
+                        if let Some(physics) = resolved.physics {
+                            o.properties.insert("material_physics".into(), serde_json::to_value(physics).unwrap_or(Value::Null));
+                            if let Some(world) = &self.physics {
+                                let mut world = world.borrow_mut();
+                                if world.contains_body(id) {
+                                    let _ = world.set_material(id, ss_physics::ColliderMaterial { friction: physics.kinetic_friction, restitution: physics.restitution });
+                                    drop(world);
+                                    self.friction.get_or_insert_with(Default::default).assign(id, ss_physics::FrictionMaterial { static_coefficient: physics.static_friction, kinetic_coefficient: physics.kinetic_friction, rolling_resistance: physics.rolling_resistance });
+                                }
+                            }
+                        }
                         successes += 1;
                     }
                     Some(Err(error)) => {
@@ -778,10 +791,10 @@ impl SceneApi {
                     let p = std::array::from_fn(|i| {
                         position[i] + position_step[i] * batch_index as f32
                     });
-                    let material = ss_physics::ColliderMaterial {
-                        friction: *friction,
-                        restitution: *restitution,
-                    };
+                    let preset_physics = o.properties.get("material_physics").and_then(|v| serde_json::from_value::<ss_material::PhysicsMaterialPreset>(v.clone()).ok());
+                    let kinetic = preset_physics.map_or(*friction, |m| m.kinetic_friction);
+                    let bounce = preset_physics.map_or(*restitution, |m| m.restitution);
+                    let material = ss_physics::ColliderMaterial { friction: kinetic, restitution: bounce };
                     let world = self
                         .physics
                         .get_or_insert_with(|| Rc::new(RefCell::new(PhysicsWorld::new())));
@@ -795,12 +808,16 @@ impl SceneApi {
                         }
                     };
                     if created {
-                        o.properties
-                            .insert("physics.position".into(), serde_json::json!(p));
-                        o.properties
-                            .insert("physics.friction".into(), serde_json::json!(friction));
-                        o.properties
-                            .insert("physics.restitution".into(), serde_json::json!(restitution));
+                        o.properties.insert("physics.position".into(), serde_json::json!(p));
+                        o.properties.insert("physics.friction".into(), serde_json::json!(kinetic));
+                        o.properties.insert("physics.restitution".into(), serde_json::json!(bounce));
+                        if let Some(pm) = preset_physics {
+                            o.properties.insert("physics.friction_static".into(), serde_json::json!(pm.static_friction));
+                            o.properties.insert("physics.friction_kinetic".into(), serde_json::json!(pm.kinetic_friction));
+                            o.properties.insert("physics.rolling_resistance".into(), serde_json::json!(pm.rolling_resistance));
+                            drop(world);
+                            self.friction.get_or_insert_with(Default::default).assign(id, ss_physics::FrictionMaterial { static_coefficient: pm.static_friction, kinetic_coefficient: pm.kinetic_friction, rolling_resistance: pm.rolling_resistance });
+                        }
                         successes += 1;
                     } else {
                         failures.push(failure(
@@ -838,6 +855,23 @@ impl SceneApi {
                             "REQUIRES_BODY_AND_FRICTION_0_TO_10_RESTITUTION_0_TO_1",
                         ));
                     }
+                }
+                BatchAction::AddFriction { static_coefficient, kinetic_coefficient, rolling_resistance } => {
+                    let material = ss_physics::FrictionMaterial { static_coefficient: *static_coefficient, kinetic_coefficient: *kinetic_coefficient, rolling_resistance: *rolling_resistance };
+                    let assigned = self.physics.as_ref().is_some_and(|w| w.borrow_mut().set_material(id, ss_physics::ColliderMaterial { friction: *kinetic_coefficient, restitution: o.properties.get("physics.restitution").and_then(Value::as_f64).unwrap_or(0.0) as f32 }));
+                    if material.valid() && assigned {
+                        self.friction.get_or_insert_with(Default::default).assign(id, material);
+                        o.properties.insert("physics.friction_static".into(), serde_json::json!(static_coefficient));
+                        o.properties.insert("physics.friction_kinetic".into(), serde_json::json!(kinetic_coefficient));
+                        o.properties.insert("physics.rolling_resistance".into(), serde_json::json!(rolling_resistance));
+                        successes += 1;
+                    } else { failures.push(failure(id, "INVALID_FRICTION", false, "REQUIRES_BODY_AND_NONNEGATIVE_COEFFICIENTS")); }
+                }
+                BatchAction::SetRestitution { coefficient } => {
+                    let friction = o.properties.get("physics.friction").and_then(Value::as_f64).unwrap_or(0.7) as f32;
+                    let ok = coefficient.is_finite() && (0.0..=1.0).contains(coefficient) && self.physics.as_ref().is_some_and(|w| w.borrow_mut().set_material(id, ss_physics::ColliderMaterial { friction, restitution: *coefficient }));
+                    if ok { o.properties.insert("physics.restitution".into(), serde_json::json!(coefficient)); successes += 1; }
+                    else { failures.push(failure(id, "INVALID_RESTITUTION", false, "REQUIRES_BODY_AND_COEFFICIENT_0_TO_1")); }
                 }
                 BatchAction::SetPhysicsRotation { euler_radians } => {
                     let world = self.physics.as_ref();
@@ -1334,6 +1368,7 @@ impl SceneApi {
             self.undo.push(before);
             self.physics_undo.push(physics_before);
             self.rigging_undo.push(rigging_before);
+            self.friction_undo.push(friction_before);
             self.revision += 1;
         }
         let cursor = (!failures.is_empty()).then(|| key.clone());
@@ -1381,9 +1416,16 @@ impl SceneApi {
                 self.stale_ids.remove(id);
             }
             self.objects = snapshot;
-            if let Some(previous_rigging) = self.rigging_undo.pop() {
-                self.rigging = previous_rigging;
+            if let Some(world) = &self.physics {
+                let mut world = world.borrow_mut();
+                for (id, record) in &self.objects {
+                    let friction = record.properties.get("physics.friction").and_then(Value::as_f64).unwrap_or(0.7) as f32;
+                    let restitution = record.properties.get("physics.restitution").and_then(Value::as_f64).unwrap_or(0.0) as f32;
+                    world.set_material(id, ss_physics::ColliderMaterial { friction, restitution });
+                }
             }
+            if let Some(previous_rigging) = self.rigging_undo.pop() { self.rigging = previous_rigging; }
+            if let Some(previous_friction) = self.friction_undo.pop() { self.friction = previous_friction; }
             if let Some(previous) = self.physics_undo.pop() {
                 if let Some(checkpoint) = previous {
                     if let Some(world) = &self.physics {
