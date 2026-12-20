@@ -114,8 +114,8 @@ fn ramp_scene() -> (Vec<Vec<BodyState>>, f32, f32) {
 }
 fn render(states: &[BodyState]) -> Vec<u8> {
     let mut m = PolyMesh::new();
-    let mut ramp = make_box(5.0, 0.20, 2.4, 0);
-    ramp.rotate_deg(0.0, 0.0, -20.0);
+    let mut ramp = make_box(5.0, 2.4, 0.20, 0);
+    ramp.rotate_deg(0.0, 20.0, 0.0);
     m.append_mesh(&ramp);
     for s in states {
         if s.name == "slick" || s.name == "grippy" {
