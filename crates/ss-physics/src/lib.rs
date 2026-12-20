@@ -432,7 +432,7 @@ impl PhysicsWorld {
                     .filter_map(|(name, _)| {
                         let collider = self.collider_handles.get(name)?;
                         let active = self.narrow_phase.contact_pairs().any(|pair| {
-                            pair.has_any_active_contact()
+                            pair.has_any_active_contact
                                 && (pair.collider1 == *collider || pair.collider2 == *collider)
                         });
                         if active {
