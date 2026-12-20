@@ -411,12 +411,22 @@ impl PhysicsWorld {
             // Rapier exposes one friction coefficient per collider. Select the configured
             // static value near rest and kinetic value once motion is underway.
             for (name, material) in &self.friction_materials {
-                let Some(body_handle) = self.handles.get(name) else { continue; };
-                let Some(body) = self.bodies.get(*body_handle) else { continue; };
+                let Some(body_handle) = self.handles.get(name) else {
+                    continue;
+                };
+                let Some(body) = self.bodies.get(*body_handle) else {
+                    continue;
+                };
                 let at_rest = body.linvel().norm() < 0.015 && body.angvel().norm() < 0.015;
-                let Some(collider_handle) = self.collider_handles.get(name) else { continue; };
+                let Some(collider_handle) = self.collider_handles.get(name) else {
+                    continue;
+                };
                 if let Some(collider) = self.colliders.get_mut(*collider_handle) {
-                    collider.set_friction(if at_rest { material.static_coefficient } else { material.kinetic_coefficient });
+                    collider.set_friction(if at_rest {
+                        material.static_coefficient
+                    } else {
+                        material.kinetic_coefficient
+                    });
                 }
             }
             self.pipeline.step(
