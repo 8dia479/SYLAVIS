@@ -15,7 +15,7 @@ Names prefer action + subject (`add_friction`, `set_restitution`) and explicit u
 
 ## Model and limits
 
-`ASPHALT_WET_OLD` carries lower friction (static 0.18, kinetic 0.12); `CONCRETE_DRY` is higher (0.82 / 0.68). Both include restitution and rolling resistance. Rapier handles collider kinetic friction and restitution; the static threshold uses the Coulomb friction angle. The current small rolling term is stored as a coefficient and used in classification metadata, not a full rolling-contact torque solver. Contact classifications use velocity thresholds and are diagnostic, not a substitute for a general-purpose material-pair solver. Coefficients combine according to Rapier's engine behavior; per-contact custom combine laws, anisotropic friction, rolling torque integration, and cross-architecture bit-identical results are out of scope.
+`ASPHALT_WET_OLD` carries lower friction (static 0.18, kinetic 0.12); `CONCRETE_DRY` is higher (0.82 / 0.68). Both include restitution and rolling resistance. Rapier handles collider kinetic friction and restitution; the static threshold uses the Coulomb friction angle. The current rolling term is applied as contact-only translational damping `Δv = μr·|g|·Δt`, clamped at zero; it is a compact rolling-resistance approximation, not a full rolling-contact torque solver. Contact classifications use velocity thresholds and are diagnostic, not a substitute for a general-purpose material-pair solver. Coefficients combine according to Rapier's engine behavior; per-contact custom combine laws, anisotropic friction, rolling torque integration, and cross-architecture bit-identical results are out of scope.
 
 ## Validation / demo
 

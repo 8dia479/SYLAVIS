@@ -88,6 +88,7 @@ pub struct PhysicsStats {
 #[derive(Clone, Debug)]
 pub struct Checkpoint {
     bodies: BTreeMap<String, BodyState>,
+    friction_materials: BTreeMap<String, FrictionMaterial>,
     gravity: [f32; 3],
     tick: u64,
 }
@@ -152,6 +153,7 @@ pub struct PhysicsWorld {
     ccd: CCDSolver,
     handles: BTreeMap<String, RigidBodyHandle>,
     collider_handles: BTreeMap<String, ColliderHandle>,
+    friction_materials: BTreeMap<String, FrictionMaterial>,
     tick: u64,
 }
 impl Default for PhysicsWorld {
@@ -177,6 +179,7 @@ impl PhysicsWorld {
             ccd: CCDSolver::new(),
             handles: BTreeMap::new(),
             collider_handles: BTreeMap::new(),
+            friction_materials: BTreeMap::new(),
             tick: 0,
         }
     }
@@ -321,6 +324,15 @@ impl PhysicsWorld {
         collider.set_restitution(material.restitution);
         true
     }
+    pub fn set_friction_material(&mut self, name: &str, material: FrictionMaterial) -> bool {
+        if !material.valid() { return false; }
+        let Some(handle) = self.collider_handles.get(name) else { return false; };
+        let Some(collider) = self.colliders.get(*handle) else { return false; };
+        let restitution = collider.restitution();
+        if !self.set_material(name, ColliderMaterial { friction: material.kinetic_coefficient, restitution }) { return false; }
+        self.friction_materials.insert(name.to_owned(), material);
+        true
+    }
     /// True only for a body already owned by this physics world; animation never creates one implicitly.
     pub fn contains_body(&self, name: &str) -> bool {
         self.handles.contains_key(name)
@@ -330,6 +342,7 @@ impl PhysicsWorld {
             return false;
         };
         self.collider_handles.remove(name);
+        self.friction_materials.remove(name);
         self.bodies
             .remove(
                 handle,
@@ -396,6 +409,28 @@ impl PhysicsWorld {
                 &(),
                 &(),
             );
+            // Contact-only rolling damping: subtract μr·|g|·dt from the collider owner's
+            // tangential speed, clamped at zero. This is deliberately a compact 6A approximation.
+            if !self.friction_materials.is_empty() {
+                let touching: Vec<RigidBodyHandle> = self.friction_materials.iter().filter_map(|(name, _)| {
+                    let collider = self.collider_handles.get(name)?;
+                    let active = self.narrow_phase.contact_pairs().any(|pair| pair.has_any_active_contact() && (pair.collider1 == *collider || pair.collider2 == *collider));
+                    if active { self.bodies.get(*self.handles.get(name)?).map(|_| *self.handles.get(name).unwrap()) } else { None }
+                }).collect();
+                for (name, material) in &self.friction_materials {
+                    let Some(handle) = self.handles.get(name) else { continue; };
+                    if !touching.contains(handle) || material.rolling_resistance <= 0.0 { continue; }
+                    if let Some(body) = self.bodies.get_mut(*handle) {
+                        if body.is_dynamic() {
+                            let velocity = *body.linvel();
+                            let speed = velocity.norm();
+                            let reduction = material.rolling_resistance * self.gravity.norm() * self.integration.dt;
+                            if speed <= reduction { body.set_linvel(vector![0.0, 0.0, 0.0], true); }
+                            else if speed > 0.0 { body.set_linvel(velocity * ((speed - reduction) / speed), true); }
+                        }
+                    }
+                }
+            }
             self.tick = self.tick.saturating_add(1);
         }
     }
@@ -425,6 +460,7 @@ impl PhysicsWorld {
                 .into_iter()
                 .map(|b| (b.name.clone(), b))
                 .collect(),
+            friction_materials: self.friction_materials.clone(),
             gravity: [g.x, g.y, g.z],
             tick: self.tick,
         }
@@ -462,6 +498,7 @@ impl PhysicsWorld {
             checkpoint.gravity[1],
             checkpoint.gravity[2]
         ];
+        self.friction_materials = checkpoint.friction_materials.clone();
         self.tick = checkpoint.tick;
         true
     }
@@ -605,13 +642,35 @@ mod tests {
                     restitution: 0.0,
                 },
             );
-            friction.assign(id, material);
+            friction.assign(id.clone(), material);
+            world.set_friction_material(&id, material);
         }
         let start = Instant::now();
         world.step(120, true);
         let elapsed = start.elapsed();
         println!("SS Physics Friction benchmark: bodies={} steps=120 elapsed_us={} contacts={} friction_materials={}", world.stats().body_count, elapsed.as_micros(), world.stats().contact_pairs, 1000);
         assert_eq!(world.stats().steps, 120);
+    }
+    #[test]
+    #[ignore = "measured in the dedicated GitHub Actions 2-vCPU job"]
+    fn microbenchmark_drop_vs_friction_1000() {
+        use std::time::Instant;
+        fn sample(with_friction: bool) -> u128 {
+            let mut world = PhysicsWorld::new();
+            world.add_box("floor", [0.0, -0.5, 0.0], [100.0, 0.5, 100.0], false);
+            let mat = FrictionMaterial { static_coefficient: 0.8, kinetic_coefficient: 0.6, rolling_resistance: 0.025 };
+            for i in 0..1000 {
+                let id = format!("body-{i}");
+                world.add_box_material(&id, [(i % 40) as f32, 2.0 + (i / 40) as f32, 0.0], [0.25; 3], true, ColliderMaterial { friction: if with_friction { mat.kinetic_coefficient } else { 0.7 }, restitution: 0.0 });
+                if with_friction { world.set_friction_material(&id, mat); }
+            }
+            let start = Instant::now(); world.step(120, true); start.elapsed().as_micros()
+        }
+        let (mut drop_us, mut friction_us) = (Vec::new(), Vec::new());
+        for round in 0..5 { if round % 2 == 0 { drop_us.push(sample(false)); friction_us.push(sample(true)); } else { friction_us.push(sample(true)); drop_us.push(sample(false)); } }
+        drop_us.sort_unstable(); friction_us.sort_unstable();
+        let drop = drop_us[2]; let friction = friction_us[2];
+        println!("SS Physics Phase6A paired benchmark: bodies=1000 steps=120 rounds=5 drop_median_us={drop} friction_median_us={friction} additional_us={} overhead_percent={:.2}", friction as i128-drop as i128, (friction as f64/drop as f64-1.0)*100.0);
     }
     #[test]
     fn rigid_body_collision_prevents_fall_through() {

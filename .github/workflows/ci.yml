@@ -91,19 +91,10 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          cargo test --release --locked -p ss-physics microbenchmark_drop_1000 -- --ignored --nocapture 2>&1 | tee /tmp/physics-bench.log
-          cargo test --release --locked -p ss-physics microbenchmark_friction_1000 -- --ignored --nocapture 2>&1 | tee -a /tmp/physics-bench.log
-          python3 - <<'PY'
-          import json,re
-          text=open('/tmp/physics-bench.log',encoding='utf-8').read()
-          drop=int(re.search(r'SS Physics Drop benchmark:.*?elapsed_us=(\d+)',text).group(1))
-          friction=int(re.search(r'SS Physics Friction benchmark:.*?elapsed_us=(\d+)',text).group(1))
-          result={'bodies':1000,'steps':120,'drop_elapsed_us':drop,'friction_elapsed_us':friction,'additional_us':friction-drop,'overhead_percent':round((friction/drop-1)*100,2) if drop else None}
-          line='PHASE_6A_2VCPU_BENCHMARK '+json.dumps(result,separators=(',',':'))
-          print('::notice title=Phase 6A Drop vs Friction 2-vCPU::'+line)
-          with open('/tmp/phase-6a-benchmark.json','w') as f: f.write(json.dumps(result,indent=2)+'\\n')
-          with open(__import__('os').environ['GITHUB_STEP_SUMMARY'],'a') as f: f.write('```json\\n'+json.dumps(result,indent=2)+'\\n```\\n')
-          PY
+          cargo test --release --locked -p ss-physics microbenchmark_drop_vs_friction_1000 -- --ignored --nocapture 2>&1 | tee /tmp/physics-bench.log
+          benchmark_line=$(grep 'SS Physics Phase6A paired benchmark' /tmp/physics-bench.log)
+          echo "$benchmark_line" >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=Phase 6A Drop vs Friction 2-vCPU::$benchmark_line"
 
   rust-validation:
     name: Rust validation (${{ matrix.rust }})

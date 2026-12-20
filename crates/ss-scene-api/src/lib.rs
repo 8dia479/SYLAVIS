@@ -774,13 +774,11 @@ impl SceneApi {
                             if let Some(world) = &self.physics {
                                 let mut world = world.borrow_mut();
                                 if world.contains_body(id) {
-                                    let _ = world.set_material(
-                                        id,
-                                        ss_physics::ColliderMaterial {
-                                            friction: physics.kinetic_friction,
-                                            restitution: physics.restitution,
-                                        },
-                                    );
+                                    let _ = world.set_friction_material(id, ss_physics::FrictionMaterial {
+                                        static_coefficient: physics.static_friction,
+                                        kinetic_coefficient: physics.kinetic_friction,
+                                        rolling_resistance: physics.rolling_resistance,
+                                    });
                                     drop(world);
                                     self.friction.get_or_insert_with(Default::default).assign(
                                         id,
@@ -862,6 +860,7 @@ impl SceneApi {
                                 serde_json::json!(pm.rolling_resistance),
                             );
                             drop(world);
+                            if let Some(world) = &self.physics { world.borrow_mut().set_friction_material(id, ss_physics::FrictionMaterial { static_coefficient: pm.static_friction, kinetic_coefficient: pm.kinetic_friction, rolling_resistance: pm.rolling_resistance }); }
                             self.friction.get_or_insert_with(Default::default).assign(
                                 id,
                                 ss_physics::FrictionMaterial {
@@ -919,20 +918,7 @@ impl SceneApi {
                         kinetic_coefficient: *kinetic_coefficient,
                         rolling_resistance: *rolling_resistance,
                     };
-                    let assigned = self.physics.as_ref().is_some_and(|w| {
-                        w.borrow_mut().set_material(
-                            id,
-                            ss_physics::ColliderMaterial {
-                                friction: *kinetic_coefficient,
-                                restitution: o
-                                    .properties
-                                    .get("physics.restitution")
-                                    .and_then(Value::as_f64)
-                                    .unwrap_or(0.0)
-                                    as f32,
-                            },
-                        )
-                    });
+                    let assigned = self.physics.as_ref().is_some_and(|w| w.borrow_mut().set_friction_material(id, material));
                     if material.valid() && assigned {
                         self.friction
                             .get_or_insert_with(Default::default)
