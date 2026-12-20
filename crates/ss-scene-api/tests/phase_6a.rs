@@ -47,15 +47,32 @@ fn drop_remains_lazy_and_friction_batch_can_be_undone() {
     api.upsert(object("crate"));
     assert!(api.physics_add_box("crate", [0.0, 2.0, 0.0], [0.5; 3], true));
     assert!(api.physics_initialized());
-    assert!(!api.friction_initialized(), "Drop-only scene must not load Friction");
-    let r = api.apply(request("friction", BatchAction::AddFriction { static_coefficient: 0.7, kinetic_coefficient: 0.4, rolling_resistance: 0.02 }));
+    assert!(
+        !api.friction_initialized(),
+        "Drop-only scene must not load Friction"
+    );
+    let r = api.apply(request(
+        "friction",
+        BatchAction::AddFriction {
+            static_coefficient: 0.7,
+            kinetic_coefficient: 0.4,
+            rolling_resistance: 0.02,
+        },
+    ));
     assert_eq!(r.succeeded, 1);
     assert!(api.friction_initialized());
-    let assigned = api.objects()["crate"].properties["physics.friction_kinetic"].as_f64().unwrap();
+    let assigned = api.objects()["crate"].properties["physics.friction_kinetic"]
+        .as_f64()
+        .unwrap();
     assert!((assigned - 0.4).abs() < 1e-6);
-    let restitution = api.apply(request("bounce", BatchAction::SetRestitution { coefficient: 0.25 }));
+    let restitution = api.apply(request(
+        "bounce",
+        BatchAction::SetRestitution { coefficient: 0.25 },
+    ));
     assert_eq!(restitution.succeeded, 1);
-    let bounce = api.objects()["crate"].properties["physics.restitution"].as_f64().unwrap();
+    let bounce = api.objects()["crate"].properties["physics.restitution"]
+        .as_f64()
+        .unwrap();
     assert!((bounce - 0.25).abs() < 1e-6);
     assert!(api.undo());
     assert!(api.friction_initialized());

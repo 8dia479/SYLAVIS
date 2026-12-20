@@ -961,9 +961,18 @@ impl SceneApi {
                     }
                 }
                 BatchAction::SetRestitution { coefficient } => {
-                    let friction = o.properties.get("physics.friction_kinetic").and_then(Value::as_f64)
-                        .or_else(|| o.properties.get("material_physics").and_then(|v| v.get("kinetic_friction")).and_then(Value::as_f64))
-                        .or_else(|| o.properties.get("physics.friction").and_then(Value::as_f64)).unwrap_or(0.7) as f32;
+                    let friction = o
+                        .properties
+                        .get("physics.friction_kinetic")
+                        .and_then(Value::as_f64)
+                        .or_else(|| {
+                            o.properties
+                                .get("material_physics")
+                                .and_then(|v| v.get("kinetic_friction"))
+                                .and_then(Value::as_f64)
+                        })
+                        .or_else(|| o.properties.get("physics.friction").and_then(Value::as_f64))
+                        .unwrap_or(0.7) as f32;
                     let ok = coefficient.is_finite()
                         && (0.0..=1.0).contains(coefficient)
                         && self.physics.as_ref().is_some_and(|w| {
