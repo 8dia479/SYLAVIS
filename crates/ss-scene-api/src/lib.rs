@@ -135,11 +135,41 @@ pub enum BatchAction {
     SetRestitution {
         coefficient: f32,
     },
-    AddFluidDomain { min: [f32;3], max: [f32;3], particle_limit: usize, step_budget_micros: u64, seed: u64 },
-    AddFluidSource { position: [f32;3], direction: [f32;3], flow_rate: f32, density: f32, temperature: f32, initial_velocity: [f32;3], color: [f32;4] },
-    AddWaterPump { position: [f32;3], direction: [f32;3], flow_rate: f32, density: f32, temperature: f32, initial_velocity: [f32;3], color: [f32;4] },
-    SetFluidProperties { viscosity: f32, rest_density: f32, surface_tension: f32, particle_radius: f32 },
-    AddBuoyancy { fluid_density: f32, body_density: f32 },
+    AddFluidDomain {
+        min: [f32; 3],
+        max: [f32; 3],
+        particle_limit: usize,
+        step_budget_micros: u64,
+        seed: u64,
+    },
+    AddFluidSource {
+        position: [f32; 3],
+        direction: [f32; 3],
+        flow_rate: f32,
+        density: f32,
+        temperature: f32,
+        initial_velocity: [f32; 3],
+        color: [f32; 4],
+    },
+    AddWaterPump {
+        position: [f32; 3],
+        direction: [f32; 3],
+        flow_rate: f32,
+        density: f32,
+        temperature: f32,
+        initial_velocity: [f32; 3],
+        color: [f32; 4],
+    },
+    SetFluidProperties {
+        viscosity: f32,
+        rest_density: f32,
+        surface_tension: f32,
+        particle_radius: f32,
+    },
+    AddBuoyancy {
+        fluid_density: f32,
+        body_density: f32,
+    },
     SetPhysicsRotation {
         euler_radians: [f32; 3],
     },
@@ -1002,31 +1032,140 @@ impl SceneApi {
                         ));
                     }
                 }
-                BatchAction::AddFluidDomain { min, max, particle_limit, step_budget_micros, seed } => {
-                    let domain=ss_physics::FluidDomain{id:"fluid-domain".into(),min:*min,max:*max,particle_limit:*particle_limit,step_budget_micros:*step_budget_micros};
-                    let physics=self.physics.get_or_insert_with(||Rc::new(RefCell::new(PhysicsWorld::new())));
-                    let ok=domain.valid()&&physics.borrow_mut().enable_fluid(*seed).set_domain(domain);
-                    if ok { self.friction.get_or_insert_with(Default::default);o.properties.insert("physics.fluid_domain".into(),serde_json::json!({"min":min,"max":max,"particle_limit":particle_limit}));successes+=1; }
-                    else { failures.push(failure(id,"INVALID_FLUID_DOMAIN",false,"CHECK_BOUNDS_PARTICLE_CAP_AND_STEP_BUDGET")); }
+                BatchAction::AddFluidDomain {
+                    min,
+                    max,
+                    particle_limit,
+                    step_budget_micros,
+                    seed,
+                } => {
+                    let domain = ss_physics::FluidDomain {
+                        id: "fluid-domain".into(),
+                        min: *min,
+                        max: *max,
+                        particle_limit: *particle_limit,
+                        step_budget_micros: *step_budget_micros,
+                    };
+                    let physics = self
+                        .physics
+                        .get_or_insert_with(|| Rc::new(RefCell::new(PhysicsWorld::new())));
+                    let ok = domain.valid()
+                        && physics.borrow_mut().enable_fluid(*seed).set_domain(domain);
+                    if ok {
+                        self.friction.get_or_insert_with(Default::default);
+                        o.properties.insert("physics.fluid_domain".into(),serde_json::json!({"min":min,"max":max,"particle_limit":particle_limit}));
+                        successes += 1;
+                    } else {
+                        failures.push(failure(
+                            id,
+                            "INVALID_FLUID_DOMAIN",
+                            false,
+                            "CHECK_BOUNDS_PARTICLE_CAP_AND_STEP_BUDGET",
+                        ));
+                    }
                 }
-                BatchAction::AddFluidSource { position, direction, flow_rate, density, temperature, initial_velocity, color }
-                | BatchAction::AddWaterPump { position, direction, flow_rate, density, temperature, initial_velocity, color } => {
-                    let source=ss_physics::FluidSource::new(id.clone(),*position,*direction,*flow_rate,*density,*temperature,*initial_velocity,*color);
-                    let ok=self.physics.as_ref().and_then(|p|p.borrow_mut().fluid_mut().map(|f|f.add_source(source))).unwrap_or(false);
-                    if ok {o.properties.insert("physics.fluid_source".into(),serde_json::json!({"flow_rate":flow_rate,"density":density,"temperature":temperature,"color":color}));successes+=1;}
-                    else {failures.push(failure(id,"INVALID_FLUID_SOURCE",false,"CREATE_DOMAIN_AND_CHECK_SOURCE_PARAMETERS"));}
+                BatchAction::AddFluidSource {
+                    position,
+                    direction,
+                    flow_rate,
+                    density,
+                    temperature,
+                    initial_velocity,
+                    color,
                 }
-                BatchAction::SetFluidProperties { viscosity, rest_density, surface_tension, particle_radius } => {
-                    let p=ss_physics::FluidProperties{viscosity:*viscosity,rest_density:*rest_density,surface_tension:*surface_tension,particle_radius:*particle_radius};
-                    let ok=p.valid()&&self.physics.as_ref().and_then(|w|w.borrow_mut().fluid_mut().map(|f|f.set_properties(p))).unwrap_or(false);
-                    if ok {o.properties.insert("physics.fluid_properties".into(),serde_json::to_value(p).unwrap_or(Value::Null));successes+=1;}
-                    else {failures.push(failure(id,"INVALID_FLUID_PROPERTIES",false,"CHECK_RANGES_AND_CREATE_DOMAIN"));}
+                | BatchAction::AddWaterPump {
+                    position,
+                    direction,
+                    flow_rate,
+                    density,
+                    temperature,
+                    initial_velocity,
+                    color,
+                } => {
+                    let source = ss_physics::FluidSource::new(
+                        id.clone(),
+                        *position,
+                        *direction,
+                        *flow_rate,
+                        *density,
+                        *temperature,
+                        *initial_velocity,
+                        *color,
+                    );
+                    let ok = self
+                        .physics
+                        .as_ref()
+                        .and_then(|p| p.borrow_mut().fluid_mut().map(|f| f.add_source(source)))
+                        .unwrap_or(false);
+                    if ok {
+                        o.properties.insert("physics.fluid_source".into(),serde_json::json!({"flow_rate":flow_rate,"density":density,"temperature":temperature,"color":color}));
+                        successes += 1;
+                    } else {
+                        failures.push(failure(
+                            id,
+                            "INVALID_FLUID_SOURCE",
+                            false,
+                            "CREATE_DOMAIN_AND_CHECK_SOURCE_PARAMETERS",
+                        ));
+                    }
                 }
-                BatchAction::AddBuoyancy { fluid_density, body_density } => {
-                    let target=ss_physics::BuoyancyTarget{fluid_density:*fluid_density,body_density:*body_density};
-                    let ok=self.physics.as_ref().is_some_and(|w|{let mut w=w.borrow_mut();w.set_buoyant_body_density(id,*body_density)&&w.fluid_mut().is_some_and(|f|f.add_buoyancy(id,target))});
-                    if ok {o.properties.insert("physics.buoyancy".into(),serde_json::json!({"fluid_density":fluid_density,"body_density":body_density}));successes+=1;}
-                    else {failures.push(failure(id,"INVALID_BUOYANCY",false,"REQUIRES_DYNAMIC_BODY_AND_FLUID_DOMAIN"));}
+                BatchAction::SetFluidProperties {
+                    viscosity,
+                    rest_density,
+                    surface_tension,
+                    particle_radius,
+                } => {
+                    let p = ss_physics::FluidProperties {
+                        viscosity: *viscosity,
+                        rest_density: *rest_density,
+                        surface_tension: *surface_tension,
+                        particle_radius: *particle_radius,
+                    };
+                    let ok = p.valid()
+                        && self
+                            .physics
+                            .as_ref()
+                            .and_then(|w| w.borrow_mut().fluid_mut().map(|f| f.set_properties(p)))
+                            .unwrap_or(false);
+                    if ok {
+                        o.properties.insert(
+                            "physics.fluid_properties".into(),
+                            serde_json::to_value(p).unwrap_or(Value::Null),
+                        );
+                        successes += 1;
+                    } else {
+                        failures.push(failure(
+                            id,
+                            "INVALID_FLUID_PROPERTIES",
+                            false,
+                            "CHECK_RANGES_AND_CREATE_DOMAIN",
+                        ));
+                    }
+                }
+                BatchAction::AddBuoyancy {
+                    fluid_density,
+                    body_density,
+                } => {
+                    let target = ss_physics::BuoyancyTarget {
+                        fluid_density: *fluid_density,
+                        body_density: *body_density,
+                    };
+                    let ok = self.physics.as_ref().is_some_and(|w| {
+                        let mut w = w.borrow_mut();
+                        w.set_buoyant_body_density(id, *body_density)
+                            && w.fluid_mut().is_some_and(|f| f.add_buoyancy(id, target))
+                    });
+                    if ok {
+                        o.properties.insert("physics.buoyancy".into(),serde_json::json!({"fluid_density":fluid_density,"body_density":body_density}));
+                        successes += 1;
+                    } else {
+                        failures.push(failure(
+                            id,
+                            "INVALID_BUOYANCY",
+                            false,
+                            "REQUIRES_DYNAMIC_BODY_AND_FLUID_DOMAIN",
+                        ));
+                    }
                 }
                 BatchAction::SetPhysicsRotation { euler_radians } => {
                     let world = self.physics.as_ref();
