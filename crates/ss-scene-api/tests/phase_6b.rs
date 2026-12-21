@@ -166,18 +166,17 @@ fn colorize(mesh: &mut PolyMesh, color: [f32; 4]) {
     }
 }
 fn append_at(scene: &mut PolyMesh, mut part: PolyMesh, p: [f32; 3]) {
-    // Map physics Y-up into Sculta's Z-up renderer, including the part's local basis.
-    part.rotate_deg(90.0, 0.0, 0.0);
+    // Physics positions are mapped Y-up to Sculta's Z-up coordinates; render meshes are authored Z-up.
     part.translate(Vec3::new(p[0] as f64, p[2] as f64, p[1] as f64));
     scene.append_mesh(&part);
 }
 fn frame(fluid: &FluidWorld, body: Option<[f32; 3]>) -> Vec<u8> {
     let mut scene = PolyMesh::new();
-    let mut floor = make_box(8.0, 0.22, 4.0, 0);
+    let mut floor = make_box(8.0, 4.0, 0.22, 0);
     colorize(&mut floor, [0.32, 0.34, 0.38, 1.0]);
     append_at(&mut scene, floor, [0.0, -0.11, 0.0]);
     if let Some(position) = body {
-        let mut block = make_box(0.70, 0.50, 0.70, 0);
+        let mut block = make_box(0.70, 0.70, 0.50, 0);
         colorize(&mut block, [0.82, 0.3, 0.09, 1.0]);
         append_at(&mut scene, block, position);
     }
