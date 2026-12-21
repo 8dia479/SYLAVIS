@@ -159,7 +159,7 @@ impl FluidWorld {
                     if dist<rest{let corr=scale(dir,(rest-dist)*0.5);corrections[i]=sub(corrections[i],corr);corrections[j]=add(corrections[j],corr);}
                     let rel=sub(self.particles[j].velocity,self.particles[i].velocity);let visc=self.properties.viscosity*0.015*dt;let vd=scale(rel,visc*(1.0-dist/h));velocity_delta[i]=add(velocity_delta[i],vd);velocity_delta[j]=sub(velocity_delta[j],vd);
                     let cohesion=self.properties.surface_tension*0.02*dt*(dist-rest).max(0.0)/(h-rest);let cd=scale(dir,cohesion);velocity_delta[i]=add(velocity_delta[i],cd);velocity_delta[j]=sub(velocity_delta[j],cd);
-                }}}
+                }}
             }}}
         }
         for i in 0..self.particles.len(){let p=&mut self.particles[i];p.velocity=add(p.velocity,scale(gravity,dt));p.velocity=add(p.velocity,velocity_delta[i]);p.position=add(p.position,scale(p.velocity,dt));p.position=add(p.position,corrections[i]);collide_domain(p,&domain,r);for obstacle in obstacles{collide_obstacle(p,*obstacle,r);}if p.position.iter().chain(p.velocity.iter()).any(|v|!v.is_finite()){self.stats.failed_steps+=1;return false;}}
