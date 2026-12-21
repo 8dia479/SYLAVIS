@@ -929,8 +929,23 @@ mod tests {
         assert!(!world.fluid_initialized());
         {
             let fluid = world.enable_fluid(19);
-            assert!(fluid.set_domain(FluidDomain { id: "domain".into(), min: [-2.0, 0.0, -2.0], max: [2.0, 5.0, 2.0], particle_limit: 32, step_budget_micros: 100_000 }));
-            assert!(fluid.add_source(FluidSource::new("rain", [0.0, 3.0, 0.0], [0.0, -1.0, 0.0], 120.0, 1000.0, 20.0, [0.0; 3], [0.1, 0.4, 1.0, 1.0])));
+            assert!(fluid.set_domain(FluidDomain {
+                id: "domain".into(),
+                min: [-2.0, 0.0, -2.0],
+                max: [2.0, 5.0, 2.0],
+                particle_limit: 32,
+                step_budget_micros: 100_000
+            }));
+            assert!(fluid.add_source(FluidSource::new(
+                "rain",
+                [0.0, 3.0, 0.0],
+                [0.0, -1.0, 0.0],
+                120.0,
+                1000.0,
+                20.0,
+                [0.0; 3],
+                [0.1, 0.4, 1.0, 1.0]
+            )));
         }
         world.step(3, true);
         let saved = world.fluid().unwrap().particles().to_vec();
