@@ -327,10 +327,14 @@ impl SceneApi {
         self.friction.is_some()
     }
     pub fn physics_fluid_initialized(&self) -> bool {
-        self.physics.as_ref().is_some_and(|world| world.borrow().fluid_initialized())
+        self.physics
+            .as_ref()
+            .is_some_and(|world| world.borrow().fluid_initialized())
     }
     pub fn physics_fluid_source_count(&self) -> Option<usize> {
-        self.physics.as_ref().and_then(|world| world.borrow().fluid().map(|fluid| fluid.sources().len()))
+        self.physics
+            .as_ref()
+            .and_then(|world| world.borrow().fluid().map(|fluid| fluid.sources().len()))
     }
     pub fn physics_enable(&mut self) {
         self.physics
