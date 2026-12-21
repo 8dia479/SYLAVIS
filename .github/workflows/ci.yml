@@ -424,7 +424,7 @@ jobs:
         run: uv run --python 3.12 --with cadquery-ocp python bench/verify_occt_step.py --suite
 
   phase-d-preview-assets:
-    name: Phase D/6A 2-vCPU demo renders and checked-in previews
+    name: Phase D/6A/6B 2-vCPU demo renders and checked-in previews
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/arena/')
     needs: [rust-validation, ss-physics-drop, ss-batch-benchmark, ss-rigging-benchmark, ss-render-benchmark, license-audit]
     runs-on: ubuntu-latest
@@ -450,16 +450,20 @@ jobs:
           echo "Phase D renders pinned to CPUs ${cpu_affinity}; host nproc=$(nproc)"
           SS_PHASE_D_OUTPUT="${GITHUB_WORKSPACE}/demo/generated" taskset -c "${cpu_affinity}" cargo test --locked -p ss-scene-api --test phase_d -- --nocapture 2>&1 | tee /tmp/phase-d-render.log
           SS_PHASE_6A_OUTPUT="${GITHUB_WORKSPACE}/demo/generated" taskset -c "${cpu_affinity}" cargo test --locked -p ss-scene-api --test phase_6a phase_6a_incline_friction_demo_is_deterministic_visible_and_compact -- --nocapture 2>&1 | tee /tmp/phase-6a-render.log
+          SS_PHASE_6B_OUTPUT="${GITHUB_WORKSPACE}/demo/generated" taskset -c "${cpu_affinity}" cargo test --locked -p ss-scene-api --test phase_6b -- --nocapture 2>&1 | tee /tmp/phase-6b-render.log
           echo '--- MCP measurements ---'; cat /tmp/phase-d-batches.log
           echo '--- Render measurements ---'; cat /tmp/phase-d-render.log
           echo '--- Phase 6A friction preview ---'; cat /tmp/phase-6a-render.log
+          echo '--- Phase 6B fluid previews ---'; cat /tmp/phase-6b-render.log
           echo '--- Generated preview files ---'; find demo/generated -maxdepth 1 -type f -printf '%p %s bytes\\n'
           test -s demo/generated/ball-domino.gif && test -s demo/generated/ball-domino.png
           test -s demo/generated/human-walk.gif && test -s demo/generated/human-walk.png
           test -s demo/generated/friction-incline.gif && test -s demo/generated/friction-incline.png
+          test -s demo/generated/water-flow-pooling.gif && test -s demo/generated/water-flow-pooling.png
+          test -s demo/generated/rain-pooling.gif && test -s demo/generated/rain-pooling.png
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f demo/generated/ball-domino.gif demo/generated/ball-domino.png demo/generated/human-walk.gif demo/generated/human-walk.png demo/generated/friction-incline.gif demo/generated/friction-incline.png
+          git add -f demo/generated/ball-domino.gif demo/generated/ball-domino.png demo/generated/human-walk.gif demo/generated/human-walk.png demo/generated/friction-incline.gif demo/generated/friction-incline.png demo/generated/water-flow-pooling.gif demo/generated/water-flow-pooling.png demo/generated/rain-pooling.gif demo/generated/rain-pooling.png
           git status --short
           if ! git diff --cached --quiet; then
             git commit -m "Add generated Phase D demo preview assets"
