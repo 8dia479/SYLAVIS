@@ -33,7 +33,7 @@ The committed Fast preview `generated/friction-incline.gif` is 70,623 bytes and 
 
 The integration test `crates/ss-scene-api/tests/phase_6b.rs` generates `water-flow-pooling.gif` (flowing source, pooled particles, visually floating box) and `rain-pooling.gif` (vertical rain source accumulating on a flat rigid boundary) at 320×320 with 40 evenly spaced simulation/render samples, deterministic seed, Fast CPU renderer, and a first/last-frame pixel-difference assertion. Both files must remain under 5 MiB. Run `SS_PHASE_6B_OUTPUT=demo/generated cargo test --locked -p ss-scene-api --test phase_6b -- --nocapture`; on CI the preview job pins execution to two allowed CPUs and commits both GIFs and midpoint PNGs.
 
-The CI test prints particle counts, median per-frame physics/render time, and MCP calls/serialized bytes. This preview is produced directly by the integration harness (no MCP requests), so the measured MCP request/response count for the harness is zero; actual selector-batch scene setup coverage is separate. No render/physics values are recorded here until the first successful Phase 6B preview run completes.
+The CI test configures each demo through the same selector-batch API used by MCP, counting two compact JSON request/response pairs (domain + source) per scene, then snapshots that configured fluid state for deterministic animation. The notice reports the exact compact request-plus-response bytes; MCP JSON-RPC transport envelope overhead is excluded. Physics/render timings and particle totals are likewise printed as CI notices and will be transcribed below after the next successful run.
 
 ## Deliberate limits
 

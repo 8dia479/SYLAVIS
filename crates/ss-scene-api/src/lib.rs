@@ -344,6 +344,9 @@ impl SceneApi {
                 .and_then(|fluid| fluid.sources().get(id).map(|source| source.enabled))
         })
     }
+    pub fn physics_fluid_snapshot(&self) -> Option<ss_physics::FluidWorld> {
+        self.physics.as_ref().and_then(|world| world.borrow().fluid().cloned())
+    }
     pub fn physics_enable(&mut self) {
         self.physics
             .get_or_insert_with(|| Rc::new(RefCell::new(PhysicsWorld::new())));
