@@ -117,6 +117,24 @@ fn collision_toggle_and_batch_move_apply_to_selected_rigid_body() {
     );
 }
 #[test]
+fn fluid_actions_validate_sources_and_restore_through_existing_undo() {
+    let mut api = SceneApi::default();
+    api.replace_objects(vec![object("a")]);
+    assert!(!api.physics_fluid_initialized());
+    let domain = batch(&mut api, "domain", BatchAction::AddFluidDomain { min: [-2.0, 0.0, -2.0], max: [2.0, 5.0, 2.0], particle_limit: 128, step_budget_micros: 50_000, seed: 7 }, None);
+    assert_eq!((domain.succeeded, domain.failed), (1, 0));
+    assert!(api.physics_initialized());
+    assert!(api.physics_fluid_initialized());
+    let source = batch(&mut api, "source", BatchAction::AddWaterPump { position: [0.0, 3.0, 0.0], direction: [0.0, -1.0, 0.0], flow_rate: 60.0, density: 1000.0, temperature: 20.0, initial_velocity: [0.0; 3], color: [0.0, 0.3, 1.0, 1.0] }, None);
+    assert_eq!((source.succeeded, source.failed), (1, 0));
+    assert_eq!(api.physics_fluid_source_count(), Some(1));
+    assert!(api.undo());
+    assert_eq!(api.physics_fluid_source_count(), Some(0));
+    let invalid = batch(&mut api, "bad-source", BatchAction::AddFluidSource { position: [0.0; 3], direction: [0.0; 3], flow_rate: f32::NAN, density: 1000.0, temperature: 20.0, initial_velocity: [0.0; 3], color: [1.0; 4] }, None);
+    assert_eq!((invalid.succeeded, invalid.failed), (0, 1));
+}
+
+#[test]
 fn non_finite_physics_input_is_rejected() {
     let mut api = SceneApi::default();
     api.replace_objects(vec![object("a")]);
