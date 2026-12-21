@@ -115,7 +115,7 @@ fn configured_scene(
         BatchAction::AddFluidSource {
             position: origin,
             direction: [0.0, -1.0, 0.0],
-            flow_rate: 900.0,
+            flow_rate: 1_400.0,
             density: 1000.0,
             temperature: 15.0,
             initial_velocity: velocity,
@@ -257,7 +257,7 @@ fn phase_6b_fast_fluid_demos_are_deterministic_and_compact() {
         let mut render_us = Vec::with_capacity(FRAMES);
         for _ in 0..FRAMES {
             let started = Instant::now();
-            assert!(api.physics_step(3, true));
+            assert!(api.physics_step(6, true));
             step_us.push(started.elapsed().as_micros());
             let fluid = api.physics_fluid_snapshot().expect("fluid snapshot");
             let body = floating.then(|| {
@@ -273,7 +273,8 @@ fn phase_6b_fast_fluid_demos_are_deterministic_and_compact() {
         }
         let fluid = api.physics_fluid_snapshot().unwrap();
         save(name, &images, &out);
-        println!("::notice title=PHASE_6B_DEMO_{name}::frames={} physics_particles={} rendered_particle_lod=500 median_physics_us={} median_fast_render_us={} selector_batch_calls={mcp_calls} compact_request_response_bytes={mcp_bytes}", images.len(), fluid.particles().len(), median(&mut step_us), median(&mut render_us));
+        let body_final_y = api.physics_states().into_iter().find(|state| state.name == "demo-float").map(|state| state.position[1]);
+        println!("::notice title=PHASE_6B_DEMO_{name}::frames={} physics_particles={} rendered_particle_lod=500 center_surface_y={:?} floating_body_final_y={body_final_y:?} median_physics_us={} median_fast_render_us={} selector_batch_calls={mcp_calls} compact_request_response_bytes={mcp_bytes}", images.len(), fluid.particles().len(), fluid.surface_height(0.0, 0.0), median(&mut step_us), median(&mut render_us));
     }
 }
 fn median(samples: &mut [u128]) -> u128 {
