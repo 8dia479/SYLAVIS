@@ -95,6 +95,13 @@ jobs:
           benchmark_line=$(grep 'SS Physics Phase6A paired benchmark' /tmp/physics-bench.log)
           echo "$benchmark_line" >> "$GITHUB_STEP_SUMMARY"
           echo "::notice title=Phase 6A Drop vs Friction 2-vCPU::$benchmark_line"
+      - name: Fluid benchmark at 500, 2,000, and 5,000 particles
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo test --release --locked -p ss-physics fluid_particle_count_benchmark_500_2000_5000 -- --ignored --nocapture 2>&1 | tee /tmp/fluid-bench.log
+          grep 'SS Physics Phase6B fluid benchmark' /tmp/fluid-bench.log | tee -a "$GITHUB_STEP_SUMMARY"
+          while IFS= read -r line; do echo "::notice title=Phase 6B fluid 2-vCPU::$line"; done < <(grep 'SS Physics Phase6B fluid benchmark' /tmp/fluid-bench.log)
 
   rust-validation:
     name: Rust validation (${{ matrix.rust }})

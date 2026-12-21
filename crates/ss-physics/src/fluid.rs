@@ -625,6 +625,21 @@ mod tests {
         assert_eq!(w.stats.lod_dropped, 936);
     }
     #[test]
+    #[ignore = "CI-only particle-count benchmark; reports measured values on the standard runner"]
+    fn fluid_particle_count_benchmark_500_2000_5000() {
+        for target in [500usize, 2_000, 5_000] {
+            let mut world = FluidWorld::new(100 + target as u64);
+            assert!(world.set_domain(FluidDomain { id: "bench".into(), min: [-100.0, -20.0, -100.0], max: [100.0, 200.0, 100.0], particle_limit: target, step_budget_micros: 100_000 }));
+            assert!(world.add_source(source("bench-source", 20_000.0)));
+            let steps = target.div_ceil(500);
+            let started = std::time::Instant::now();
+            for _ in 0..steps { assert!(world.step(0.025, [0.0, -9.81, 0.0], &[])); }
+            let elapsed = started.elapsed().as_micros();
+            println!("SS Physics Phase6B fluid benchmark: particles={} steps={} total_us={} per_step_us={} budget_overruns={}", world.particles().len(), steps, elapsed, elapsed / steps as u128, world.stats.budget_overruns);
+        }
+    }
+
+    #[test]
     fn obstacle_and_domain_are_hard_boundaries() {
         let mut w = configured(4);
         assert!(w.add_source(FluidSource::new(
