@@ -337,7 +337,12 @@ impl SceneApi {
             .and_then(|world| world.borrow().fluid().map(|fluid| fluid.sources().len()))
     }
     pub fn physics_fluid_source_enabled(&self, id: &str) -> Option<bool> {
-        self.physics.as_ref().and_then(|world| world.borrow().fluid().and_then(|fluid| fluid.sources().get(id).map(|source| source.enabled)))
+        self.physics.as_ref().and_then(|world| {
+            world
+                .borrow()
+                .fluid()
+                .and_then(|fluid| fluid.sources().get(id).map(|source| source.enabled))
+        })
     }
     pub fn physics_enable(&mut self) {
         self.physics
@@ -481,32 +486,64 @@ impl SceneApi {
         true
     }
     fn sync_rain_fluid_source(&mut self) {
-        let Some(environment) = &self.environment else { return; };
+        let Some(environment) = &self.environment else {
+            return;
+        };
         let active = environment.physical_particles_enabled
             && environment.weather == ss_environment::Weather::Rain;
         let seed = environment.wind.seed;
-        let wind = [environment.wind.direction[0] * environment.wind.speed, 0.0, environment.wind.direction[1] * environment.wind.speed];
+        let wind = [
+            environment.wind.direction[0] * environment.wind.speed,
+            0.0,
+            environment.wind.direction[1] * environment.wind.speed,
+        ];
         if active {
             self.friction.get_or_insert_with(Default::default);
         }
-        let Some(physics) = &self.physics else { return; };
+        let Some(physics) = &self.physics else {
+            return;
+        };
         let mut physics = physics.borrow_mut();
         if !active {
-            if let Some(fluid) = physics.fluid_mut() { fluid.set_source_enabled("rain-weather", false); }
+            if let Some(fluid) = physics.fluid_mut() {
+                fluid.set_source_enabled("rain-weather", false);
+            }
             return;
         }
         let fluid = physics.enable_fluid(seed);
         if fluid.domain().is_none() {
             let _ = fluid.set_domain(ss_physics::FluidDomain {
-                id: "rain-default-domain".into(), min: [-10.0, 0.0, -10.0], max: [10.0, 20.0, 10.0],
-                particle_limit: ss_physics::MAX_FLUID_PARTICLES, step_budget_micros: 100_000,
+                id: "rain-default-domain".into(),
+                min: [-10.0, 0.0, -10.0],
+                max: [10.0, 20.0, 10.0],
+                particle_limit: ss_physics::MAX_FLUID_PARTICLES,
+                step_budget_micros: 100_000,
             });
         }
-        let (position, direction) = fluid.domain().map(|domain| {
-            ([(domain.min[0] + domain.max[0]) * 0.5, domain.max[1] - fluid.properties.particle_radius * 2.0, (domain.min[2] + domain.max[2]) * 0.5], [0.0, -1.0, 0.0])
-        }).unwrap_or(([0.0, 18.0, 0.0], [0.0, -1.0, 0.0]));
+        let (position, direction) = fluid
+            .domain()
+            .map(|domain| {
+                (
+                    [
+                        (domain.min[0] + domain.max[0]) * 0.5,
+                        domain.max[1] - fluid.properties.particle_radius * 2.0,
+                        (domain.min[2] + domain.max[2]) * 0.5,
+                    ],
+                    [0.0, -1.0, 0.0],
+                )
+            })
+            .unwrap_or(([0.0, 18.0, 0.0], [0.0, -1.0, 0.0]));
         if !fluid.sources().contains_key("rain-weather") {
-            let _ = fluid.add_source(ss_physics::FluidSource::new("rain-weather", position, direction, 500.0, 1000.0, 15.0, wind, [0.1, 0.35, 0.8, 0.85]));
+            let _ = fluid.add_source(ss_physics::FluidSource::new(
+                "rain-weather",
+                position,
+                direction,
+                500.0,
+                1000.0,
+                15.0,
+                wind,
+                [0.1, 0.35, 0.8, 0.85],
+            ));
         }
         let _ = fluid.set_source_enabled("rain-weather", true);
     }

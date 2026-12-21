@@ -218,7 +218,9 @@ impl FluidWorld {
         &self.sources
     }
     pub fn set_source_enabled(&mut self, id: &str, enabled: bool) -> bool {
-        let Some(source) = self.sources.get_mut(id) else { return false; };
+        let Some(source) = self.sources.get_mut(id) else {
+            return false;
+        };
         source.enabled = enabled;
         true
     }
