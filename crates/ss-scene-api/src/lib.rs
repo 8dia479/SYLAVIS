@@ -1236,13 +1236,18 @@ impl SceneApi {
                         if !target.valid() || w.fluid().is_none() || !w.contains_body(id) {
                             return false;
                         }
-                        if !w.fluid_mut().is_some_and(|fluid| fluid.add_buoyancy(id, target)) {
+                        if !w
+                            .fluid_mut()
+                            .is_some_and(|fluid| fluid.add_buoyancy(id, target))
+                        {
                             return false;
                         }
                         if w.set_buoyant_body_density(id, *body_density) {
                             true
                         } else {
-                            if let Some(fluid) = w.fluid_mut() { fluid.remove_buoyancy_target(id); }
+                            if let Some(fluid) = w.fluid_mut() {
+                                fluid.remove_buoyancy_target(id);
+                            }
                             false
                         }
                     });
