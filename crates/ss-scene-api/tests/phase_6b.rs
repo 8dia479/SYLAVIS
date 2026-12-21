@@ -273,7 +273,11 @@ fn phase_6b_fast_fluid_demos_are_deterministic_and_compact() {
         }
         let fluid = api.physics_fluid_snapshot().unwrap();
         save(name, &images, &out);
-        let body_final_y = api.physics_states().into_iter().find(|state| state.name == "demo-float").map(|state| state.position[1]);
+        let body_final_y = api
+            .physics_states()
+            .into_iter()
+            .find(|state| state.name == "demo-float")
+            .map(|state| state.position[1]);
         println!("::notice title=PHASE_6B_DEMO_{name}::frames={} physics_particles={} rendered_particle_lod=500 center_surface_y={:?} floating_body_final_y={body_final_y:?} median_physics_us={} median_fast_render_us={} selector_batch_calls={mcp_calls} compact_request_response_bytes={mcp_bytes}", images.len(), fluid.particles().len(), fluid.surface_height(0.0, 0.0), median(&mut step_us), median(&mut render_us));
     }
 }
