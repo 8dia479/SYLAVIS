@@ -282,11 +282,7 @@ impl FluidWorld {
             return Some([0.0; 3]);
         }
         let mag = target.fluid_density * volume * submerged;
-        Some([
-            -gravity[0] * mag / 9.81,
-            -gravity[1] * mag / 9.81,
-            -gravity[2] * mag / 9.81,
-        ])
+        Some([-gravity[0] * mag, -gravity[1] * mag, -gravity[2] * mag])
     }
     pub fn set_seed(&mut self, seed: u64) {
         self.seed = seed;
