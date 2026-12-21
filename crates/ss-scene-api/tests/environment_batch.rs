@@ -38,6 +38,9 @@ fn weather_batch_is_lazy_per_target_and_retries_only_failed_targets() {
     let first = api.apply(request("weather", None, vec!["a", "b"]));
     assert_eq!((first.succeeded, first.failed), (1, 1));
     assert!(api.environment_initialized());
+    assert!(!api.physics_initialized(), "procedural rain must not load expensive physics");
+    assert!(!api.physics_fluid_initialized(), "rain weather alone must not construct the fluid solver");
+    assert_eq!(api.environment_stats().unwrap()["physical_particles_enabled"], false);
     assert_eq!(first.failures[0].object_id, "b");
     api.upsert(obj("b", false));
     let retry = api.apply(request("weather-retry", Some("weather"), vec!["b"]));
@@ -59,6 +62,14 @@ fn weather_batch_is_lazy_per_target_and_retries_only_failed_targets() {
     );
     api.physics_enable();
     assert!(api.environment_enable_physics_coupling(true));
+    assert!(api.physics_fluid_initialized());
+    assert!(api.friction_initialized());
+    assert_eq!(api.physics_fluid_source_count(), Some(1));
+    let mut stop_rain = request("stop-rain", None, vec!["a"]);
+    stop_rain.action = BatchAction::SetWeather { weather: "clear".into(), wind_speed: None };
+    assert_eq!(api.apply(stop_rain).succeeded, 1);
+    assert_eq!(api.physics_fluid_source_count(), Some(1));
+    assert_eq!(api.physics_fluid_source_enabled("rain-weather"), Some(false));
 }
 #[test]
 fn invalid_weather_fails_closed_without_initializing_environment() {

@@ -217,6 +217,11 @@ impl FluidWorld {
     pub fn sources(&self) -> &BTreeMap<String, FluidSource> {
         &self.sources
     }
+    pub fn set_source_enabled(&mut self, id: &str, enabled: bool) -> bool {
+        let Some(source) = self.sources.get_mut(id) else { return false; };
+        source.enabled = enabled;
+        true
+    }
     pub fn set_domain(&mut self, domain: FluidDomain) -> bool {
         if !domain.valid() {
             return false;
