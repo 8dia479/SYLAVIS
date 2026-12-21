@@ -1233,8 +1233,18 @@ impl SceneApi {
                     };
                     let ok = self.physics.as_ref().is_some_and(|w| {
                         let mut w = w.borrow_mut();
-                        w.set_buoyant_body_density(id, *body_density)
-                            && w.fluid_mut().is_some_and(|f| f.add_buoyancy(id, target))
+                        if !target.valid() || w.fluid().is_none() || !w.contains_body(id) {
+                            return false;
+                        }
+                        if !w.fluid_mut().is_some_and(|fluid| fluid.add_buoyancy(id, target)) {
+                            return false;
+                        }
+                        if w.set_buoyant_body_density(id, *body_density) {
+                            true
+                        } else {
+                            if let Some(fluid) = w.fluid_mut() { fluid.remove_buoyancy_target(id); }
+                            false
+                        }
                     });
                     if ok {
                         o.properties.insert("physics.buoyancy".into(),serde_json::json!({"fluid_density":fluid_density,"body_density":body_density}));

@@ -172,6 +172,16 @@ fn fluid_actions_validate_sources_and_restore_through_existing_undo() {
 }
 
 #[test]
+fn failed_buoyancy_without_fluid_domain_does_not_create_fluid_state() {
+    let mut api = SceneApi::default();
+    api.replace_objects(vec![object("a")]);
+    assert!(api.physics_add_box("a", [0.0, 1.0, 0.0], [0.5; 3], true));
+    let report = batch(&mut api, "buoyancy", BatchAction::AddBuoyancy { fluid_density: 1000.0, body_density: 900.0 }, None);
+    assert_eq!((report.succeeded, report.failed), (0, 1));
+    assert!(!api.physics_fluid_initialized());
+}
+
+#[test]
 fn non_finite_physics_input_is_rejected() {
     let mut api = SceneApi::default();
     api.replace_objects(vec![object("a")]);
