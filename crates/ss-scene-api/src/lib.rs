@@ -345,7 +345,9 @@ impl SceneApi {
         })
     }
     pub fn physics_fluid_snapshot(&self) -> Option<ss_physics::FluidWorld> {
-        self.physics.as_ref().and_then(|world| world.borrow().fluid().cloned())
+        self.physics
+            .as_ref()
+            .and_then(|world| world.borrow().fluid().cloned())
     }
     pub fn physics_enable(&mut self) {
         self.physics

@@ -657,16 +657,45 @@ mod tests {
     #[test]
     fn buoyancy_force_lifts_light_bodies_and_heavier_bodies_sink() {
         let mut world = configured(6);
-        world.particles.push(FluidParticle { position: [0.0, 1.0, 0.0], velocity: [0.0; 3], density: 1000.0, temperature: 15.0, color: [0.0, 0.3, 0.8, 1.0] });
-        assert!(world.add_buoyancy("light", BuoyancyTarget { fluid_density: 1000.0, body_density: 500.0 }));
-        assert!(world.add_buoyancy("heavy", BuoyancyTarget { fluid_density: 1000.0, body_density: 1500.0 }));
-        let force = world.buoyancy_force("light", [0.0, 0.8, 0.0], 0.5, 1.0, [0.0, -9.81, 0.0]).unwrap();
+        world.particles.push(FluidParticle {
+            position: [0.0, 1.0, 0.0],
+            velocity: [0.0; 3],
+            density: 1000.0,
+            temperature: 15.0,
+            color: [0.0, 0.3, 0.8, 1.0],
+        });
+        assert!(world.add_buoyancy(
+            "light",
+            BuoyancyTarget {
+                fluid_density: 1000.0,
+                body_density: 500.0
+            }
+        ));
+        assert!(world.add_buoyancy(
+            "heavy",
+            BuoyancyTarget {
+                fluid_density: 1000.0,
+                body_density: 1500.0
+            }
+        ));
+        let force = world
+            .buoyancy_force("light", [0.0, 0.8, 0.0], 0.5, 1.0, [0.0, -9.81, 0.0])
+            .unwrap();
         assert!(force[1] > 0.0);
         let light_accel = force[1] / 500.0 - 9.81;
         let heavy_accel = force[1] / 1500.0 - 9.81;
-        assert!(light_accel > 0.0, "light net acceleration must be upward: {light_accel}");
-        assert!(heavy_accel < 0.0, "dense net acceleration must be downward: {heavy_accel}");
-        assert_eq!(world.buoyancy_force("heavy", [0.0, 3.0, 0.0], 0.5, 1.0, [0.0, -9.81, 0.0]), Some([0.0; 3]));
+        assert!(
+            light_accel > 0.0,
+            "light net acceleration must be upward: {light_accel}"
+        );
+        assert!(
+            heavy_accel < 0.0,
+            "dense net acceleration must be downward: {heavy_accel}"
+        );
+        assert_eq!(
+            world.buoyancy_force("heavy", [0.0, 3.0, 0.0], 0.5, 1.0, [0.0, -9.81, 0.0]),
+            Some([0.0; 3])
+        );
     }
 
     #[test]
