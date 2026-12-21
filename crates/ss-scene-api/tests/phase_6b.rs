@@ -166,6 +166,8 @@ fn colorize(mesh: &mut PolyMesh, color: [f32; 4]) {
     }
 }
 fn append_at(scene: &mut PolyMesh, mut part: PolyMesh, p: [f32; 3]) {
+    // Map physics Y-up into Sculta's Z-up renderer, including the part's local basis.
+    part.rotate_deg(90.0, 0.0, 0.0);
     part.translate(Vec3::new(p[0] as f64, p[2] as f64, p[1] as f64));
     scene.append_mesh(&part);
 }
