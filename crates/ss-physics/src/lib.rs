@@ -2,6 +2,8 @@
 //! Optional deterministic rigid-body Drop simulation backed by Rapier.
 use rapier3d::prelude::*;
 use std::collections::BTreeMap;
+mod fluid;
+pub use fluid::{BuoyancyTarget, CpuFluidBackend, FluidComputeBackend, FluidDomain, FluidObstacle, FluidParticle, FluidProperties, FluidSource, FluidStats, FluidWorld, MAX_FLUID_PARTICLES};
 
 #[derive(Clone, Debug)]
 pub struct BodyState {
@@ -89,6 +91,7 @@ pub struct PhysicsStats {
 pub struct Checkpoint {
     bodies: BTreeMap<String, BodyState>,
     friction_materials: BTreeMap<String, FrictionMaterial>,
+    fluid: Option<FluidWorld>,
     gravity: [f32; 3],
     tick: u64,
 }
@@ -154,6 +157,8 @@ pub struct PhysicsWorld {
     handles: BTreeMap<String, RigidBodyHandle>,
     collider_handles: BTreeMap<String, ColliderHandle>,
     friction_materials: BTreeMap<String, FrictionMaterial>,
+    body_shapes: BTreeMap<String, ColliderShape>,
+    fluid: Option<FluidWorld>,
     tick: u64,
 }
 impl Default for PhysicsWorld {
@@ -180,6 +185,8 @@ impl PhysicsWorld {
             handles: BTreeMap::new(),
             collider_handles: BTreeMap::new(),
             friction_materials: BTreeMap::new(),
+            body_shapes: BTreeMap::new(),
+            fluid: None,
             tick: 0,
         }
     }
@@ -289,8 +296,8 @@ impl PhysicsWorld {
         let collider_handle = self
             .colliders
             .insert_with_parent(collider, handle, &mut self.bodies);
-        self.collider_handles
-            .insert(name.to_owned(), collider_handle);
+        self.collider_handles.insert(name.to_owned(), collider_handle);
+        self.body_shapes.insert(name.to_owned(), shape);
         self.handles.insert(name.to_owned(), handle);
         true
     }
@@ -348,8 +355,24 @@ impl PhysicsWorld {
         true
     }
     /// True only for a body already owned by this physics world; animation never creates one implicitly.
-    pub fn contains_body(&self, name: &str) -> bool {
-        self.handles.contains_key(name)
+    pub fn contains_body(&self, name: &str) -> bool { self.handles.contains_key(name) }
+    pub fn fluid_initialized(&self) -> bool { self.fluid.is_some() }
+    pub fn enable_fluid(&mut self, seed: u64) -> &mut FluidWorld { self.fluid.get_or_insert_with(|| FluidWorld::new(seed)) }
+    pub fn fluid(&self) -> Option<&FluidWorld> { self.fluid.as_ref() }
+    pub fn fluid_mut(&mut self) -> Option<&mut FluidWorld> { self.fluid.as_mut() }
+    fn fluid_obstacles(&self) -> Vec<FluidObstacle> {
+        self.handles.iter().filter_map(|(name,handle)| {
+            let body=self.bodies.get(*handle)?; let shape=*self.body_shapes.get(name)?; let p=body.translation(); let (rx,ry,rz)=body.rotation().euler_angles();
+            let half=match shape { ColliderShape::Box{half_extents}=>half_extents, ColliderShape::Sphere{radius}=>[radius;3] };
+            Some(FluidObstacle{center:[p.x,p.y,p.z],half_extents:half,rotation:[rx,ry,rz]})
+        }).collect()
+    }
+    pub fn set_buoyant_body_density(&mut self,name:&str,density:f32)->bool {
+        if !density.is_finite() || !(50.0..=10_000.0).contains(&density) { return false; }
+        let Some(handle)=self.handles.get(name) else{return false;}; let Some(body)=self.bodies.get_mut(*handle) else{return false;};
+        if !body.is_dynamic(){return false;}
+        let volume=match self.body_shapes.get(name).copied(){Some(ColliderShape::Box{half_extents})=>8.0*half_extents[0]*half_extents[1]*half_extents[2],Some(ColliderShape::Sphere{radius})=>4.1887903*radius.powi(3),None=>return false};
+        body.set_additional_mass(density*volume,true); true
     }
     pub fn remove(&mut self, name: &str) -> bool {
         let Some(handle) = self.handles.remove(name) else {
@@ -357,6 +380,8 @@ impl PhysicsWorld {
         };
         self.collider_handles.remove(name);
         self.friction_materials.remove(name);
+        self.body_shapes.remove(name);
+        if let Some(fluid)=&mut self.fluid { fluid.remove_buoyancy_target(name); }
         self.bodies
             .remove(
                 handle,
@@ -488,6 +513,19 @@ impl PhysicsWorld {
                     }
                 }
             }
+            if self.fluid.is_some() {
+                let obstacles = self.fluid_obstacles();
+                let g = [self.gravity.x, self.gravity.y, self.gravity.z];
+                let fluid = self.fluid.as_mut().unwrap();
+                fluid.step(self.integration.dt, g, &obstacles);
+                let forces: Vec<(String, [f32;3])> = fluid.buoyancy_targets().iter().filter_map(|(name,_)| {
+                    let handle=*self.handles.get(name)?; let body=self.bodies.get(handle)?; let p=body.translation();
+                    let shape=*self.body_shapes.get(name)?;
+                    let (hh,volume)=match shape { ColliderShape::Box{half_extents} => (half_extents[1],8.0*half_extents[0]*half_extents[1]*half_extents[2]), ColliderShape::Sphere{radius}=>(radius,4.1887903*radius.powi(3)) };
+                    fluid.buoyancy_force(name,[p.x,p.y,p.z],hh,volume,g).map(|f|(name.clone(),f))
+                }).collect();
+                for (name,force) in forces {if let Some(handle)=self.handles.get(&name){if let Some(body)=self.bodies.get_mut(*handle){body.add_force(vector![force[0],force[1],force[2]],true);}}}
+            }
             self.tick = self.tick.saturating_add(1);
         }
     }
@@ -518,6 +556,7 @@ impl PhysicsWorld {
                 .map(|b| (b.name.clone(), b))
                 .collect(),
             friction_materials: self.friction_materials.clone(),
+            fluid: self.fluid.clone(),
             gravity: [g.x, g.y, g.z],
             tick: self.tick,
         }
@@ -556,6 +595,7 @@ impl PhysicsWorld {
             checkpoint.gravity[2]
         ];
         self.friction_materials = checkpoint.friction_materials.clone();
+        self.fluid = checkpoint.fluid.clone();
         self.tick = checkpoint.tick;
         true
     }

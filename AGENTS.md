@@ -116,6 +116,12 @@ sculta spec --gbnf > sculta_pipe.gbnf
 
 ---
 
+## CI-first contribution and persistence rules
+
+- GitHub Actions is the validation authority for this project. If local `cargo`, `rustc`, or `rustfmt` is unavailable, do not delay delivery: commit and push each small unit promptly to the active development branch, and mark `docs/PROGRESS.md` as **CI validation pending** until the relevant workflow completes.
+- After pushing, follow the GitHub Actions run to completion with `gh run watch`; use the format job for formatting failures and CI compiler annotations for build/test diagnostics. Do not push while a benchmark job is running.
+- Keep unverified local changes small; sandbox resets can discard work that was not pushed. Never claim CI validation until the final commit's required workflows pass.
+
 ## 5. Common Pitfalls & Best Practices
 
 - **Cutting through-holes cleanly:** Make cutting cylinders slightly taller than the target plate (e.g., `cyl(0.5, 1.0)` for a `0.4` thick plate) to avoid grazing coplanar caps.
